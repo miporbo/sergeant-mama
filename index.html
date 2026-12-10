@@ -177,6 +177,8 @@
   }
   .btn-play:active{transform:translateY(4px); box-shadow:0 2px 0 var(--green-dark)}
   .btn-play svg{width:26px;height:26px}
+  .credit-line{margin:10px 4px 0; text-align:center; font-size:12.5px; line-height:1.55; color:#555; font-weight:600}
+  .credit-line b{color:#111; font-weight:800}
 
   /* ---------- Desktop start screen (v29): daily challenge at the top ---------- */
   /* The daily box used to sit ~1350px down the desktop start screen.
@@ -445,19 +447,20 @@
        single column was 630px tall in a 390px viewport, so the sticky Play
        bar slid up and COVERED the weekly/rank boxes. Now everything fits
        with Play fully visible and nothing overlapped. */
-    #startScreen{display:grid; grid-template-columns:minmax(0,1fr) 320px; grid-template-rows:auto auto auto; gap:6px 12px; padding:8px 12px; align-content:start}
+    #startScreen{display:grid; grid-template-columns:minmax(0,1fr) 320px; grid-template-rows:auto auto auto; gap:6px 12px; padding:6px 12px; align-content:start}
     #startScreen .title-wrap{grid-column:1; grid-row:1; padding:0; text-align:left}
     #startScreen .title-wrap h1{font-size:25px; margin:2px 0}
     #startScreen .tagline{display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:13px; line-height:1.45}
     #startScreen .daily-box{grid-column:1; grid-row:2; margin:0; padding:8px 12px}
     #startScreen .weekly-box{grid-column:1; grid-row:3; margin:0; padding:8px 12px}
-    #startScreen .rank-box{grid-column:2; grid-row:1; margin:0; padding:6px 12px}
-    #startScreen .rules{grid-column:2; grid-row:2; margin:0; padding:8px 12px; gap:4px}
+    #startScreen .rank-box{grid-column:2; grid-row:1; margin:0; padding:5px 12px}
+    #startScreen .rules{grid-column:2; grid-row:2; margin:0; padding:6px 12px; gap:4px}
     #startScreen .rules p{font-size:12px; line-height:1.35}
-    #startScreen .play-wrap{grid-column:2; grid-row:3; position:static; margin:0; padding:8px 10px; border:2px solid var(--line); border-radius:16px; box-shadow:none}
-    #startScreen .btn-mode{min-height:40px; padding:6px 8px; font-size:13.5px}
+    #startScreen .play-wrap{grid-column:2; grid-row:3; position:static; margin:0; padding:6px 10px; border:2px solid var(--line); border-radius:16px; box-shadow:none}
+    #startScreen .btn-mode{min-height:36px; padding:4px 8px; font-size:13.5px}
     #startScreen .btn-mode small{font-size:10.5px}
-    .btn-play{min-height:48px; font-size:19px; padding:12px}
+    .btn-play{min-height:44px; font-size:19px; padding:10px}
+    .credit-line{font-size:10.5px; margin-top:4px; line-height:1.4}
     .nav-arrow .arr{width:38px; height:38px}
     .place-banner{top:26%}
   }
@@ -750,7 +753,7 @@
       <div class="sun"></div>
       <span class="badge">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>
-        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৩১
+        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৩২
       </span>
       <div class="buildings" aria-hidden="true">
         <div class="bld" style="height:62px;background:#e2725b"></div>
@@ -802,6 +805,7 @@
         <button type="button" class="btn-mode diary-btn" id="btnDiary">অজুহাতের ডায়েরি<small id="diaryBtnNote">সংগ্রহ দেখো</small></button>
         <button type="button" class="btn-mode diary-btn" id="btnSettings">সেটিংস<small>জয়স্টিক • কন্ট্রোল</small></button>
       </div>
+      <p class="credit-line">তৈরি করেছেন: <b>মো. মাজহারুল ইসলাম পরবো</b><br>© ২০২৬ মো. মাজহারুল ইসলাম পরবো — সর্বস্বত্ব সংরক্ষিত</p>
     </div>
   </section>
 
@@ -911,7 +915,7 @@
       </div>
 
       <div class="funny" id="funnyLine">হেলমেট ছাড়া বের হলে মামা থাকে — আজ সবাই বুঝল।</div>
-      <div class="news-foot" id="newsFoot">আজকের চালান খাতা • টহল বিভাগ • হেলমেট পরে এসো</div>
+      <div class="news-foot" id="newsFoot">তৈরি করেছেন: মো. মাজহারুল ইসলাম পরবো • © ২০২৬ মো. মাজহারুল ইসলাম পরবো — সর্বস্বত্ব সংরক্ষিত</div>
     </div>
 
     <div class="over-side">
@@ -3813,7 +3817,7 @@
     var fjEl = document.getElementById('finalJam'); if(fjEl) fjEl.textContent = bn(jamCleared);
     var fdEl = document.getElementById('finalDaily'); if(fdEl) fdEl.textContent = dailyState.done ? 'শেষ হয়েছে!' : bn(dailyProgress()) + '/' + bn(DAILY_DEFS[dailyState.def].target);
     var fwEl = document.getElementById('finalWeekly'); if(fwEl) fwEl.textContent = weeklyState.games>0 ? ('ধরা '+bn(weeklyState.bestCaught)+'টা • '+bn(weeklyState.bestFine)+' টাকা') : '—';
-    var nfEl = document.getElementById('newsFoot'); if(nfEl && GAME_URL) nfEl.innerHTML = 'আজকের চালান খাতা • টহল বিভাগ • হেলমেট পরে এসো<br>' + GAME_URL;
+    var nfEl = document.getElementById('newsFoot'); if(nfEl && GAME_URL) nfEl.innerHTML = 'তৈরি করেছেন: মো. মাজহারুল ইসলাম পরবো • © ২০২৬ মো. মাজহারুল ইসলাম পরবো — সর্বস্বত্ব সংরক্ষিত<br>' + GAME_URL;
     document.getElementById('finalCaught').textContent = bn(caught);
     document.getElementById('finalFine').textContent = bn(fine);
     document.getElementById('finalWrong').textContent = bn(wrong);
@@ -3859,6 +3863,7 @@
       'তোমার সেরা: ধরা ' + bn(_best.caught) + 'টা • জরিমানা ' + bn(_best.fine) + ' টাকা\n' +
       'নিয়ম ২টা: হেলমেট নেই, আর এক বাইকে ৩ জন।\n' +
       'তুমি কয়টা ধরতে পারো? সার্জেন্ট মামা: হুইসেল ওয়ালা খেলে দেখো!' +
+      '\nতৈরি করেছেন: মো. মাজহারুল ইসলাম পরবো • © ২০২৬ সর্বস্বত্ব সংরক্ষিত' +
       '\nএই সপ্তাহের সেরা (আমার ফোনে): ধরা ' + bn(weeklyState.bestCaught) + 'টা • জরিমানা ' + bn(weeklyState.bestFine) + ' টাকা' +
       '\nগেমের লিংক: ' + shareUrl;
     var enc = encodeURIComponent(lastResultText);
@@ -4030,8 +4035,10 @@
       var fyy = fy + 32;
       for(var fi=0; fi<Math.min(2, fl.length); fi++){ g.fillText(fl[fi], 540, fyy); fyy += 30; }
       // footer — safely inside the inner border (bottom edge 1310)
+      g.font = '700 20px "Hind Siliguri", sans-serif'; g.fillStyle = '#555555';
+      g.fillText('তৈরি করেছেন: মো. মাজহারুল ইসলাম পরবো  •  © ২০২৬ সর্বস্বত্ব সংরক্ষিত', 540, 1302);
       g.font = '700 28px "Hind Siliguri", sans-serif'; g.fillStyle = '#555555';
-      if(GAME_URL){ g.font = '700 26px "Hind Siliguri", sans-serif'; g.fillStyle = '#0b5c42'; g.fillText(GAME_URL, 540, 1284); }
+      if(GAME_URL){ g.font = '700 24px "Hind Siliguri", sans-serif'; g.fillStyle = '#0b5c42'; g.fillText(GAME_URL, 540, 1276); }
       else g.fillText('আজকের চালান খাতা • টহল বিভাগ • হেলমেট পরে এসো', 540, 1284);
       try{
         var a = document.createElement('a');
