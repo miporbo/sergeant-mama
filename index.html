@@ -3567,6 +3567,7 @@
       : '';
     var dailyShareLine = 'আজকের চ্যালেঞ্জ: ' + DAILY_DEFS[dailyState.def].text + ' — ' + (dailyState.done ? 'শেষ হয়েছে!' : bn(dailyProgress()) + '/' + bn(DAILY_DEFS[dailyState.def].target)) + '\n' +
       'জ্যাম ছাড়ানো হয়েছে: ' + bn(jamCleared) + ' বার\n';
+    var shareUrl = GAME_URL || 'https://miporbo.github.io/sergeant-mama/';
     lastResultText = 'আজকের চালান খাতা — সার্জেন্ট মামা: হুইসেল ওয়ালা\n' +
       headline + '\n' +
       'পদবি: ' + lr.t + ' (মোট ' + bn(lifeTotal) + 'টা ধরা)\n' +
@@ -3578,10 +3579,10 @@
       'নিয়ম ২টা: হেলমেট নেই, আর এক বাইকে ৩ জন।\n' +
       'তুমি কয়টা ধরতে পারো? সার্জেন্ট মামা: হুইসেল ওয়ালা খেলে দেখো!' +
       '\nএই সপ্তাহের সেরা (আমার ফোনে): ধরা ' + bn(weeklyState.bestCaught) + 'টা • জরিমানা ' + bn(weeklyState.bestFine) + ' টাকা' +
-      (GAME_URL ? '\nগেমের লিংক: ' + GAME_URL : '');
+      '\nগেমের লিংক: ' + shareUrl;
     var enc = encodeURIComponent(lastResultText);
-    document.getElementById('btnShareWA').href = 'https://wa.me/?text=' + enc;
-    document.getElementById('btnShareFB').href = 'https://www.facebook.com/sharer/sharer.php?quote=' + enc;
+    document.getElementById('btnShareWA').href = 'https://api.whatsapp.com/send?text=' + enc;
+    document.getElementById('btnShareFB').href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(shareUrl) + '&quote=' + enc;
     document.getElementById('shareNote').textContent = '';
     showScreen('over');
   }
