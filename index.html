@@ -29,7 +29,7 @@
     :root{ --paper:#121a15; --card:#1c2620; --ink:#f2f5f0; --muted:#a7b3aa; --line:#2e3d33; --shadow:0 10px 30px rgba(0,0,0,.45); }
   }
   *{box-sizing:border-box}
-  html,body{height:100%; height:100dvh; overscroll-behavior:none; overflow:hidden}
+  html,body{height:100%; height:100svh; height:100dvh; overscroll-behavior:none; overflow:hidden}
   body{
     margin:0;
     font-family:"Hind Siliguri", system-ui, sans-serif;
@@ -43,10 +43,12 @@
     max-width:540px;
     margin:0 auto;
     height:100%;
-    height:100dvh;
     height:100svh;
-    max-height:100dvh;
+    height:100dvh;
+    height:var(--app-h, 100dvh);
     max-height:100svh;
+    max-height:100dvh;
+    max-height:var(--app-h, 100dvh);
     display:flex;
     flex-direction:column;
     position:relative;
@@ -61,8 +63,8 @@
   /* While playing on a laptop/desktop the stage widens so the 3D patrol
      area is big and easy to read; menus stay in the narrow column. */
   @media(min-width:900px){
-    .app{ transition:max-width .35s ease; }
-    .app.wide{ max-width:1180px; }
+    .app{ transition:max-width .35s ease; max-width:760px; }
+    .app.wide{ max-width:min(1680px, 100vw); }
     .app.wide .gl-wrap{ min-height:0; }
   }
   @media (max-height:740px){
@@ -315,6 +317,44 @@
     .drive-btn{width:58px; height:58px; min-height:58px}
     .drive-btn.fwd{width:66px; height:66px; min-height:66px}
   }
+  /* ---------- Joystick controls (v31, Settings option) ----------
+     Free Fire style: left joystick turns Mama, right joystick drives
+     forward/back. Hidden unless the player picks joystick in Settings;
+     the button pads stay the default and are hidden in joystick mode. */
+  .joy-stick{
+    position:absolute; bottom:calc(16px + env(safe-area-inset-bottom)); z-index:23;
+    width:124px; height:124px; border-radius:50%; display:none;
+    border:2px solid rgba(255,255,255,.85); background:rgba(23,33,26,.30);
+    touch-action:none; user-select:none; -webkit-user-select:none;
+    box-shadow:0 4px 14px rgba(0,0,0,.30);
+  }
+  .joy-stick.on{display:block}
+  .joy-stick.left{left:14px}
+  .joy-stick.right{right:14px}
+  .joy-knob{
+    position:absolute; left:50%; top:50%; width:52px; height:52px; margin:-26px 0 0 -26px;
+    border-radius:50%; background:rgba(255,255,255,.94); border:2px solid #17211a;
+    box-shadow:0 3px 8px rgba(0,0,0,.35); pointer-events:none;
+  }
+  .joy-label{
+    position:absolute; left:50%; top:calc(100% + 5px); transform:translateX(-50%);
+    background:rgba(23,33,26,.78); color:#fff; font-weight:700; font-size:11.5px;
+    padding:2px 9px; border-radius:999px; white-space:nowrap; pointer-events:none;
+  }
+  .app.joy-on .drive-pad{display:none !important}
+  @media (max-height:640px){
+    .joy-stick{width:108px; height:108px}
+    .joy-knob{width:46px; height:46px; margin:-23px 0 0 -23px}
+  }
+  /* Settings: control choice buttons */
+  .ctrl-row{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px}
+  .ctrl-opt{
+    border:2px solid var(--line); border-radius:14px; padding:12px; background:var(--paper);
+    color:var(--ink); font-size:15.5px; font-weight:800; text-align:left; min-height:64px;
+  }
+  .ctrl-opt small{display:block; margin-top:4px; font-size:12.5px; font-weight:600; color:var(--muted); line-height:1.4}
+  .ctrl-opt.sel{border-color:var(--green); background:#e3f6ec; box-shadow:0 0 0 2px var(--green)}
+  @media (max-width:560px){ .ctrl-row{grid-template-columns:1fr} }
   /* ---------- Nearest-violator compass ---------- */
   .nav-arrow{
     position:absolute; top:10px; left:50%; transform:translateX(-50%); z-index:18;
@@ -378,7 +418,7 @@
      In landscape a phone is only ~360-430px tall, so every bar shrinks
      and the app uses the full width — HUD, hint bar, drive buttons and
      the whistle button all stay on screen, nothing spills off. */
-  @media (orientation: landscape) and (max-height:600px) and (pointer: coarse){
+  @media (orientation: landscape) and (max-height:600px){
     .app{max-width:100%}
     .hud{padding:5px 10px; gap:6px}
     .hud .place{font-size:11.5px; padding:4px 8px}
@@ -545,7 +585,7 @@
      must come after it or they lose). The 744px card + share + restart never
      fit a 390px-tall screen: card goes left, share + restart stick on the
      right so they are always reachable while the card scrolls. ---------- */
-  @media (orientation: landscape) and (max-height:600px) and (pointer: coarse){
+  @media (orientation: landscape) and (max-height:600px){
     #overScreen{display:grid; grid-template-columns:minmax(0,1fr) 240px; gap:10px; align-items:start; padding:8px}
     #overScreen > .paper-card{grid-column:1; grid-row:1; margin-top:0}
     #overScreen > .over-side{grid-column:2; grid-row:1; position:sticky; top:8px}
@@ -580,7 +620,7 @@
   @keyframes timerPulse{from{transform:scale(1)}to{transform:scale(1.08)}}
 
   /* ---------- Start-screen mode buttons (shift + diary) ---------- */
-  .mode-row{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px}
+  .mode-row{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-top:10px}
   .btn-mode{
     border-radius:14px; padding:13px 10px; font-weight:800; font-size:16px; line-height:1.3;
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
@@ -590,7 +630,7 @@
   .btn-mode small{font-size:12.5px; font-weight:700; opacity:.8}
   .btn-mode:active{transform:translateY(3px); box-shadow:0 1px 0 #17211a}
   .btn-mode.diary-btn{background:var(--card); color:var(--ink); border-color:var(--line); box-shadow:0 4px 0 var(--line)}
-  @media (orientation: landscape) and (max-height:600px) and (pointer: coarse){
+  @media (orientation: landscape) and (max-height:600px){
     .mode-row{margin-top:8px; gap:8px}
     .btn-mode{min-height:46px; padding:8px; font-size:14.5px}
     .btn-mode small{font-size:11.5px}
@@ -627,7 +667,7 @@
   /* ---------- Jam mission banner (v27) ---------- */
   .jam-banner{position:absolute; top:8px; left:50%; transform:translateX(-50%); z-index:30; display:none; background:#ffc61a; color:#17211a; font-weight:800; font-size:14px; line-height:1.3; padding:7px 13px; border-radius:999px; border:2px solid #17211a; white-space:nowrap; max-width:92%; overflow:hidden; text-overflow:ellipsis; pointer-events:none}
   .jam-banner.show{display:block}
-  @media (orientation: landscape) and (max-height:600px) and (pointer: coarse){
+  @media (orientation: landscape) and (max-height:600px){
     .jam-banner{font-size:12.5px; padding:5px 10px; top:6px}
     .daily-box{order:1; margin:6px 12px 0; padding:7px 12px; font-size:13px}
     .weekly-box{order:1; margin:6px 12px 0; padding:7px 12px; font-size:13px}
@@ -669,7 +709,7 @@
   .diary-item.locked p{margin:0; font-size:15px; font-weight:800}
   .diary-item.locked span{display:block; margin-top:3px; font-size:13px; font-weight:600; line-height:1.4}
   .diary-note{flex:0 0 auto; margin:0; padding:10px 16px 14px; border-top:2px solid var(--line); color:var(--muted); font-size:13.5px; font-weight:600; line-height:1.45; text-align:center}
-  @media (orientation: landscape) and (max-height:600px) and (pointer: coarse){
+  @media (orientation: landscape) and (max-height:600px){
     .diary-overlay{padding:8px}
     .diary-card{max-width:880px}
     .diary-head{padding:9px 14px 7px}
@@ -696,6 +736,9 @@
       <div class="hearts" id="hearts" aria-label="হার্ট"></div>
     </div>
     <button type="button" class="sound-btn" id="btnSound" aria-label="শব্দ চালু বা বন্ধ করো"></button>
+    <button type="button" class="sound-btn" id="btnSettingsHud" aria-label="সেটিংস খোলো">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.23.6.83 1 1.55 1H21a2 2 0 1 1 0 4h-.09c-.72 0-1.32.4-1.51 1z"/></svg>
+    </button>
     <button type="button" class="sound-btn" id="btnPause" aria-label="বিরতি নাও">
       <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
     </button>
@@ -707,7 +750,7 @@
       <div class="sun"></div>
       <span class="badge">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>
-        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৩০
+        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৩১
       </span>
       <div class="buildings" aria-hidden="true">
         <div class="bld" style="height:62px;background:#e2725b"></div>
@@ -757,6 +800,7 @@
       <div class="mode-row">
         <button type="button" class="btn-mode" id="btnShift">ডিউটি শিফট<small>৯০ সেকেন্ড • লক্ষ্য ৮টা ধরা</small></button>
         <button type="button" class="btn-mode diary-btn" id="btnDiary">অজুহাতের ডায়েরি<small id="diaryBtnNote">সংগ্রহ দেখো</small></button>
+        <button type="button" class="btn-mode diary-btn" id="btnSettings">সেটিংস<small>জয়স্টিক • কন্ট্রোল</small></button>
       </div>
     </div>
   </section>
@@ -797,6 +841,12 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15"/><path d="M5.5 13 12 19.5 18.5 13"/></svg>
           <span>পেছনে</span>
         </button>
+      </div>
+      <div class="joy-stick left" id="joyTurn" aria-label="ঘোরানোর জয়স্টিক — বামে ডানে টানো">
+        <div class="joy-knob" id="joyTurnKnob"></div><span class="joy-label">ঘোরাও</span>
+      </div>
+      <div class="joy-stick right" id="joyMove" aria-label="চলার জয়স্টিক — সামনে পেছনে টানো">
+        <div class="joy-knob" id="joyMoveKnob"></div><span class="joy-label">সামনে / পেছনে</span>
       </div>
       <div class="pause-overlay" id="pauseOverlay">
         <div class="pause-card">
@@ -900,6 +950,35 @@
       </div>
       <div class="diary-list" id="diaryList"></div>
       <p class="diary-note">খেলতে খেলতে রাইডাররা যেসব মজার অজুহাত বলবে, সেগুলো এই ফোনেই জমা থাকবে। যেগুলো এখনো শোনা হয়নি সেগুলো তালা দেওয়া — সবগুলো সংগ্রহ করে দেখো!</p>
+    </div>
+  </div>
+
+  <!-- SETTINGS (v31): control choice — buttons (default) or joysticks -->
+  <div class="diary-overlay" id="settingsOverlay" role="dialog" aria-label="সেটিংস">
+    <div class="diary-card">
+      <div class="diary-head">
+        <div>
+          <h3>সেটিংস</h3>
+          <p>কন্ট্রোল বদলে নাও — যেটা সুবিধা, সেটাই চালু রাখো।</p>
+        </div>
+        <button type="button" class="diary-close" id="btnSettingsClose" aria-label="সেটিংস বন্ধ করো">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
+        </button>
+      </div>
+      <div class="diary-list">
+        <div class="diary-item">
+          <div class="diary-cat">চালানোর কন্ট্রোল</div>
+          <p class="diary-rider">বোতাম না জয়স্টিক — কোনটা দিয়ে চালাবে?</p>
+          <div class="ctrl-row">
+            <button type="button" class="ctrl-opt" id="ctrlButtons">বোতাম<small>বাম / ডান + সামনে / পেছনে বোতাম — এখন এটাই চালু</small></button>
+            <button type="button" class="ctrl-opt" id="ctrlJoystick">জয়স্টিক<small>বাম জয়স্টিক: ঘোরাও • ডান জয়স্টিক: সামনে / পেছনে — ফ্রি ফায়ারের মতো</small></button>
+          </div>
+          <p class="diary-reply" id="ctrlNote">এখন বোতাম চালু আছে। জয়স্টিক চালু করলে গেমের ভেতরে দুইটা জয়স্টিক দেখা যাবে।</p>
+        </div>
+        <div class="diary-item">
+          <p class="diary-rider">ফোনে ল্যান্ডস্কেপে খেলো — জয়স্টিক দুইটা স্ক্রিনের নিচে দুই পাশে থাকবে, আঙুল টেনে ধরে রাখলেই মামা চলবে।</p>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1239,25 +1318,93 @@
     else if(id === 'duty_start' || id === 'area_announcement') sfxJingle();
     else if(id === 'uncle_three_bikes') sfxComedy();
   }
+  // ----- VOICE QUEUE (v31) -----
+  // Sergeant and rider used to talk OVER each other: catch_shout was fired
+  // 300ms after the whistle and the excuse 1000ms after the catch, so a
+  // long whistle/catch line was still playing when the next one started.
+  // Now every voice line goes into ONE queue and the next line starts only
+  // when the previous one really ends — the audio 'ended' event for real
+  // mp3 files (never a guessed timer), a short fixed length for the
+  // synthesised fallback tones. Sergeant first, rider after, Mama's reply
+  // after the rider — always in order, never overlapping. Sound off stops
+  // the queue at once.
+  var voiceQueue = [];      // slot ids waiting their turn
+  var voiceCurrent = null;  // the Audio element playing right now (if any)
+  var voiceBusy = false;    // true while one line is playing
+  var voiceSafetyTimer = null;
+  function voiceFallbackDur(id){
+    // how long each synthesised fallback tone lasts, so the next queued
+    // line waits for it to finish instead of talking over it
+    if(id === 'duty_end') return 950;
+    if(id === 'duty_start' || id === 'area_announcement') return 650;
+    if(id === 'streak_form') return 600;
+    if(id === 'whistle_blow') return 500;
+    return 400;
+  }
+  function voicePlayNext(){
+    if(voiceBusy) return;
+    var id = voiceQueue.shift();
+    if(!id) return;
+    voiceBusy = true;
+    var url = voiceAudioUrls[id];
+    if(url){
+      var a = null, done = false;
+      try{ a = new Audio(url); }catch(e){ a = null; }
+      if(a){
+        voiceCurrent = a;
+        a.volume = 0.95;
+        var finish = function(){
+          if(done) return; done = true;
+          if(voiceSafetyTimer){ clearTimeout(voiceSafetyTimer); voiceSafetyTimer = null; }
+          voiceCurrent = null; voiceBusy = false;
+          voicePlayNext();
+        };
+        a.addEventListener('ended', finish);
+        a.addEventListener('loadedmetadata', function(){
+          if(a.duration && isFinite(a.duration)){
+            if(voiceSafetyTimer) clearTimeout(voiceSafetyTimer);
+            voiceSafetyTimer = setTimeout(finish, a.duration * 1000 + 400);
+          }
+        });
+        a.addEventListener('error', function(){
+          slotFallback(id);
+          if(voiceSafetyTimer) clearTimeout(voiceSafetyTimer);
+          voiceSafetyTimer = setTimeout(finish, voiceFallbackDur(id));
+        });
+        voiceSafetyTimer = setTimeout(finish, 8000); // safety net: never stuck
+        var p = a.play();
+        if(p && p.catch) p.catch(function(){
+          slotFallback(id);
+          if(voiceSafetyTimer) clearTimeout(voiceSafetyTimer);
+          voiceSafetyTimer = setTimeout(finish, voiceFallbackDur(id));
+        });
+        return;
+      }
+    }
+    // no real file (or Audio failed): synth tone, then the next line
+    slotFallback(id);
+    setTimeout(function(){ voiceBusy = false; voicePlayNext(); }, voiceFallbackDur(id));
+  }
   function playVoiceSlot(id){
     if(!soundOn) return; // the HUD sound button mutes slots too
     if(!VOICE_SLOTS[id]) return;
-    var url = voiceAudioUrls[id];
-    if(url){
-      try{
-        var a = new Audio(url);
-        a.volume = 0.95;
-        var p = a.play();
-        if(p && p.catch) p.catch(function(){ slotFallback(id); });
-        return;
-      }catch(e){ /* fall through to the synth tone */ }
-    }
-    slotFallback(id);
+    // a long backlog would play stale lines minutes later — cap the queue
+    if(voiceQueue.length >= 6) return;
+    voiceQueue.push(id);
+    voicePlayNext();
+  }
+  function stopVoiceQueue(){
+    voiceQueue.length = 0;
+    if(voiceSafetyTimer){ clearTimeout(voiceSafetyTimer); voiceSafetyTimer = null; }
+    if(voiceCurrent){ try{ voiceCurrent.pause(); }catch(e){} voiceCurrent = null; }
+    voiceBusy = false;
   }
   window.SergeantMamaVoice = {
     slots: VOICE_SLOTS,
     register: function(id, url){ if(VOICE_SLOTS[id] && url) voiceAudioUrls[id] = url; },
-    play: playVoiceSlot
+    play: playVoiceSlot,
+    stop: stopVoiceQueue,
+    queued: function(){ return voiceQueue.length + (voiceBusy ? 1 : 0); }
   };
   // Porbo's real voice files (v25) — every slot plays the real recording.
   // If a file ever fails to load, playVoiceSlot falls back to the synth tone.
@@ -1305,6 +1452,7 @@
   btnSound.innerHTML = ICON_SND_ON;
   btnSound.addEventListener('click', function(){
     soundOn = !soundOn;
+    if(!soundOn) stopVoiceQueue(); // mute stops any voice mid-line + the queue
     btnSound.innerHTML = soundOn ? ICON_SND_ON : ICON_SND_OFF;
     if(soundOn) sfxPeep();
   });
@@ -2443,6 +2591,25 @@
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resizeGL);
+  // ---------- mobile Chrome URL bar (v31) ----------
+  // 100dvh alone still jumps when Chrome's address bar hides/shows, and
+  // 100svh leaves the small-viewport gap forever. Measure the REAL visible
+  // height (visualViewport when available, else innerHeight) and pin the
+  // app to it with --app-h, so the game uses the full visible height and
+  // does not jump when the URL bar hides or shows.
+  function fitAppHeight(){
+    var h = 0;
+    try{ if(window.visualViewport && window.visualViewport.height) h = window.visualViewport.height; }catch(e){}
+    if(!h) h = window.innerHeight || 0;
+    if(h > 0) document.documentElement.style.setProperty('--app-h', Math.round(h) + 'px');
+  }
+  fitAppHeight();
+  window.addEventListener('resize', fitAppHeight);
+  window.addEventListener('orientationchange', function(){ setTimeout(fitAppHeight, 120); });
+  if(window.visualViewport){
+    window.visualViewport.addEventListener('resize', function(){ fitAppHeight(); resizeGL(); });
+    window.visualViewport.addEventListener('scroll', fitAppHeight);
+  }
   function applyPixScale(){
     if(!renderer) return;
     var cap = IS_COARSE ? 1.3 : 1.75;
@@ -2690,9 +2857,13 @@
         renderJamBanner();
         if(jamCaught >= JAM_TARGET) endJam(true);
       }
-      armRaise = 1; playVoiceSlot('whistle_blow');
-      setTimeout(function(){ playVoiceSlot('catch_shout'); }, 300);
-      if(streak === 3) setTimeout(function(){ playVoiceSlot('streak_form'); }, 1700);
+      armRaise = 1;
+      // v31: voices queue in order — whistle, then Mama's catch shout,
+      // then the streak line, then the rider's excuse, then Mama's reply.
+      // The queue starts each line only when the previous one really ends.
+      playVoiceSlot('whistle_blow');
+      playVoiceSlot('catch_shout');
+      if(streak === 3) playVoiceSlot('streak_form');
       else if(streak > 3) sfxStreakSting();
       try{ if(navigator.vibrate) navigator.vibrate(35); }catch(e){}
       renderHUD();
@@ -2719,8 +2890,8 @@
       var exPair = exPool[exIdx];
       markDiarySeen((bike.riders >= 3 ? 't' : 'h') + exIdx);
       sfxComedy();
-      setTimeout(function(){ playVoiceSlot(bike.riders >= 3 ? 'excuse_three_brothers' : (Math.random() < 0.5 ? 'excuse_home' : 'excuse_5min')); }, 1000);
-      if(bike.riders >= 3) setTimeout(function(){ playVoiceSlot('uncle_three_bikes'); }, 5400);
+      playVoiceSlot(bike.riders >= 3 ? 'excuse_three_brothers' : (Math.random() < 0.5 ? 'excuse_home' : 'excuse_5min'));
+      if(bike.riders >= 3) playVoiceSlot('uncle_three_bikes');
       addLabel(bike.group, 3.35, 'রাইডার: ' + exPair.rider, 'speech-tag', 2400);
       addLabel(sergeant, 3.05, 'মামা: ' + exPair.reply, 'speech-tag', 2400);
       suppressNwUntil = performance.now() + 2600;
@@ -2731,7 +2902,7 @@
     } else {
       hearts -= 1; wrong += 1; streak = 0;
       sfxBuzz();
-      setTimeout(function(){ playVoiceSlot('wrong_helmet'); }, 350);
+      playVoiceSlot('wrong_helmet');
       try{ if(navigator.vibrate) navigator.vibrate([70, 40, 70]); }catch(e){}
       renderHUD();
       addLabel(bike.group, 2.6, 'ভুল! এই বাইক বৈধ — হেলমেট আছে, ' + bn(bike.riders) + ' জনই আছে', 'wrong-tag', 750);
@@ -2848,6 +3019,10 @@
   });
   function clearDrive(){
     drive.left = drive.right = drive.fwd = drive.back = false;
+    if(typeof joyTurn !== 'undefined'){ joyTurn = 0; joyThrust = 0; }
+    var kn1 = document.getElementById('joyTurnKnob'), kn2 = document.getElementById('joyMoveKnob');
+    if(kn1) kn1.style.transform = 'translate(0px,0px)';
+    if(kn2) kn2.style.transform = 'translate(0px,0px)';
     var act = document.querySelectorAll('.drive-btn.active');
     for(var i=0;i<act.length;i++) act[i].classList.remove('active');
   }
@@ -2877,6 +3052,109 @@
   bindDrive('btnTurnRight', 'right');
   bindDrive('btnFwd', 'fwd');
   bindDrive('btnBack', 'back');
+
+  // ---------- settings: button vs joystick control (v31) ----------
+  // Free Fire style: LEFT joystick turns Mama, RIGHT joystick drives
+  // forward/back. Buttons stay the DEFAULT — joystick is an extra option
+  // in Settings, saved on this phone (localStorage), so the player's
+  // choice survives closing the game.
+  var CONTROL_KEY = 'sergeantMamaControlV1';
+  var controlMode = 'buttons';
+  var joyTurn = 0, joyThrust = 0; // -1..1 analog values from the joysticks
+  function loadControlMode(){
+    try{ var m = localStorage.getItem(CONTROL_KEY); if(m === 'joystick' || m === 'buttons') return m; }catch(e){}
+    return 'buttons';
+  }
+  function applyControlMode(){
+    var appEl = document.querySelector('.app');
+    if(appEl) appEl.classList.toggle('joy-on', controlMode === 'joystick');
+    var jt = document.getElementById('joyTurn'), jm = document.getElementById('joyMove');
+    if(jt) jt.classList.toggle('on', controlMode === 'joystick');
+    if(jm) jm.classList.toggle('on', controlMode === 'joystick');
+    var cb = document.getElementById('ctrlButtons'), cj = document.getElementById('ctrlJoystick');
+    if(cb) cb.classList.toggle('sel', controlMode === 'buttons');
+    if(cj) cj.classList.toggle('sel', controlMode === 'joystick');
+    var n = document.getElementById('ctrlNote');
+    if(n) n.textContent = controlMode === 'joystick'
+      ? 'এখন জয়স্টিক চালু আছে — বাম জয়স্টিক দিয়ে ঘোরাও, ডান জয়স্টিক দিয়ে সামনে / পেছনে যাও।'
+      : 'এখন বোতাম চালু আছে। জয়স্টিক চালু করলে গেমের ভেতরে দুইটা জয়স্টিক দেখা যাবে।';
+  }
+  function setControlMode(m){
+    if(m !== 'joystick' && m !== 'buttons') return;
+    controlMode = m;
+    try{ localStorage.setItem(CONTROL_KEY, m); }catch(e){}
+    joyTurn = 0; joyThrust = 0;
+    drive.left = drive.right = drive.fwd = drive.back = false;
+    applyControlMode();
+  }
+  controlMode = loadControlMode();
+  function bindJoystick(baseId, knobId, kind){
+    var base = document.getElementById(baseId), knob = document.getElementById(knobId);
+    if(!base || !knob) return;
+    var pid = null, R = 42; // knob travel radius in px
+    function update(e){
+      var r = base.getBoundingClientRect();
+      var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      var dx = e.clientX - cx, dy = e.clientY - cy;
+      var len = Math.sqrt(dx * dx + dy * dy);
+      if(len > R){ dx = dx / len * R; dy = dy / len * R; }
+      knob.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
+      var nx = dx / R, ny = dy / R;
+      if(kind === 'turn'){
+        joyTurn = Math.abs(nx) < 0.18 ? 0 : nx;
+        drive.left = joyTurn < -0.18; drive.right = joyTurn > 0.18;
+      } else {
+        joyThrust = Math.abs(ny) < 0.18 ? 0 : -ny; // up = forward
+        drive.fwd = joyThrust > 0.18; drive.back = joyThrust < -0.18;
+      }
+      if(joyTurn !== 0 || joyThrust !== 0) chaseBike = null; // manual wins
+    }
+    function reset(){
+      pid = null;
+      if(kind === 'turn'){ joyTurn = 0; drive.left = drive.right = false; }
+      else { joyThrust = 0; drive.fwd = drive.back = false; }
+      knob.style.transform = 'translate(0px,0px)';
+    }
+    base.addEventListener('pointerdown', function(e){
+      e.preventDefault(); e.stopPropagation();
+      pid = e.pointerId;
+      try{ base.setPointerCapture(pid); }catch(err){}
+      update(e);
+    });
+    base.addEventListener('pointermove', function(e){ if(pid !== null && e.pointerId === pid) update(e); });
+    function up(e){ if(pid !== null && e.pointerId === pid){ e.stopPropagation(); reset(); } }
+    base.addEventListener('pointerup', up);
+    base.addEventListener('pointercancel', up);
+    base.addEventListener('lostpointercapture', function(){ reset(); });
+    base.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  }
+  bindJoystick('joyTurn', 'joyTurnKnob', 'turn');
+  bindJoystick('joyMove', 'joyMoveKnob', 'move');
+  // ---------- settings overlay ----------
+  var settingsWasPaused = false;
+  function openSettings(){
+    applyControlMode();
+    var ov = document.getElementById('settingsOverlay');
+    if(ov) ov.classList.add('show');
+    if(playing && !paused){ settingsWasPaused = true; setPaused(true); }
+  }
+  function closeSettings(){
+    var ov = document.getElementById('settingsOverlay');
+    if(ov) ov.classList.remove('show');
+    if(settingsWasPaused){ settingsWasPaused = false; setPaused(false); }
+  }
+  var _btnSettings = document.getElementById('btnSettings');
+  if(_btnSettings) _btnSettings.addEventListener('click', function(){ openSettings(); if(_btnSettings.blur) _btnSettings.blur(); });
+  var _btnSettingsHud = document.getElementById('btnSettingsHud');
+  if(_btnSettingsHud) _btnSettingsHud.addEventListener('click', function(){ openSettings(); if(_btnSettingsHud.blur) _btnSettingsHud.blur(); });
+  var _btnSettingsClose = document.getElementById('btnSettingsClose');
+  if(_btnSettingsClose) _btnSettingsClose.addEventListener('click', closeSettings);
+  var _settingsOv = document.getElementById('settingsOverlay');
+  if(_settingsOv) _settingsOv.addEventListener('click', function(e){ if(e.target === _settingsOv) closeSettings(); });
+  var _ctrlB = document.getElementById('ctrlButtons');
+  if(_ctrlB) _ctrlB.addEventListener('click', function(){ setControlMode('buttons'); });
+  var _ctrlJ = document.getElementById('ctrlJoystick');
+  if(_ctrlJ) _ctrlJ.addEventListener('click', function(){ setControlMode('joystick'); });
 
   // ---------- pause ----------
   function setPaused(p){
@@ -3050,6 +3328,9 @@
         if(keyDown('ArrowRight') || keyDown('KeyD') || drive.right) turn -= 1;
         if(keyDown('ArrowUp') || keyDown('KeyW') || drive.fwd) thrust += 1;
         if(keyDown('ArrowDown') || keyDown('KeyS') || drive.back) thrust -= 1;
+        // v31: joystick analog values — how far the knob is pushed sets
+        // how fast Mama turns / walks (a small push = a slow turn)
+        turn += joyTurn; thrust += joyThrust;
         if(turn !== 0 || thrust !== 0) chaseBike = null;
         var chasing = false, chaseFactor = 1;
         if(turn === 0 && thrust === 0 && chaseBike && !chaseBike.stopped && chaseBike.group.parent){
@@ -3093,7 +3374,7 @@
         // ----- smooth speed: frame-rate independent ramp — same glide at
         // 30fps on a cheap phone and 120fps on a laptop; starts are eager,
         // stops a touch quicker, like real steps
-        var targetSpeed = chasing ? 17.5 * chaseFactor : (thrust > 0 ? 11 : (thrust < 0 ? -6.5 : 0));
+        var targetSpeed = chasing ? 17.5 * chaseFactor : (thrust > 0 ? 11 * Math.min(1, thrust) : (thrust < 0 ? -6.5 * Math.min(1, -thrust) : 0));
         var speedLambda = targetSpeed === 0 ? 8.5 : ((targetSpeed * sgSpeed < 0) ? 10 : 4.6);
         sgSpeed += (targetSpeed - sgSpeed) * (1 - Math.exp(-speedLambda * dt));
         if(Math.abs(sgSpeed) < 0.03 && thrust === 0 && !chasing) sgSpeed = 0;
@@ -3777,6 +4058,8 @@
   renderDiaryButton();
   renderDailyBox();
   renderWeeklyBox();
+  applyControlMode();
+  fitAppHeight();
   updateRotateGate();
   updatePatrolMid();
   showScreen('start');
@@ -3813,6 +4096,11 @@
       return true;
     },
     whistle: function(){ whistleCatch(); },
+    controlMode: function(){ return controlMode; },
+    setControl: function(m){ setControlMode(m); },
+    voiceQueued: function(){ return voiceQueue.length + (voiceBusy ? 1 : 0); },
+    joy: function(){ return { turn: joyTurn, thrust: joyThrust }; },
+    sgPos: function(){ return sgPos ? { x: sgPos.x, z: sgPos.z, angle: sgAngle } : null; },
     placeBanner: function(){ return placeBannerName ? placeBannerName.textContent : ''; },
     skyHex: function(){ return scene3 && scene3.background ? '#'+scene3.background.getHexString() : ''; }
   };
