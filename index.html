@@ -1313,7 +1313,7 @@
   // The game's real public link (set when the artifact is published).
   // Share text, native share, WhatsApp/Facebook links and the report-card
   // image all carry this one link — never a guessed address.
-  var GAME_URL = '';
+  var GAME_URL = 'https://miporbo.github.io/sergeant-mama/';
   var BEST_KEY='sergeantMamaBestV1';
   function loadBest(){
     try{ var raw=localStorage.getItem(BEST_KEY); if(raw){ var o=JSON.parse(raw); return {caught:+(o.caught||0), fine:+(o.fine||0), streak:+(o.streak||0), games:+(o.games||0)}; } }catch(e){}
