@@ -777,7 +777,7 @@
       <div class="sun"></div>
       <span class="badge">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>
-        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৩২
+        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৩৩
       </span>
       <div class="buildings" aria-hidden="true">
         <div class="bld" style="height:62px;background:#e2725b"></div>
@@ -1356,10 +1356,15 @@
   // synthesised fallback tones. Sergeant first, rider after, Mama's reply
   // after the rider — always in order, never overlapping. Sound off stops
   // the queue at once.
+  // v33: a NEW catch (or wrong whistle) interrupts the old sequence at
+  // once — the current line stops, the pending queue is cleared, and the
+  // new catch's lines start immediately, so voices never lag behind the
+  // action. Within one catch the order above still holds.
   var voiceQueue = [];      // slot ids waiting their turn
   var voiceCurrent = null;  // the Audio element playing right now (if any)
   var voiceBusy = false;    // true while one line is playing
   var voiceSafetyTimer = null;
+  var voiceGen = 0;         // bumped on interrupt; stale callbacks check it
   function voiceFallbackDur(id){
     // how long each synthesised fallback tone lasts, so the next queued
     // line waits for it to finish instead of talking over it
@@ -1374,6 +1379,7 @@
     var id = voiceQueue.shift();
     if(!id) return;
     voiceBusy = true;
+    var gen = voiceGen;
     var url = voiceAudioUrls[id];
     if(url){
       var a = null, done = false;
@@ -1382,19 +1388,21 @@
         voiceCurrent = a;
         a.volume = 0.95;
         var finish = function(){
-          if(done) return; done = true;
+          if(done || gen !== voiceGen) return; done = true;
           if(voiceSafetyTimer){ clearTimeout(voiceSafetyTimer); voiceSafetyTimer = null; }
           voiceCurrent = null; voiceBusy = false;
           voicePlayNext();
         };
         a.addEventListener('ended', finish);
         a.addEventListener('loadedmetadata', function(){
+          if(gen !== voiceGen) return;
           if(a.duration && isFinite(a.duration)){
             if(voiceSafetyTimer) clearTimeout(voiceSafetyTimer);
             voiceSafetyTimer = setTimeout(finish, a.duration * 1000 + 400);
           }
         });
         a.addEventListener('error', function(){
+          if(gen !== voiceGen) return;
           slotFallback(id);
           if(voiceSafetyTimer) clearTimeout(voiceSafetyTimer);
           voiceSafetyTimer = setTimeout(finish, voiceFallbackDur(id));
@@ -1402,6 +1410,7 @@
         voiceSafetyTimer = setTimeout(finish, 8000); // safety net: never stuck
         var p = a.play();
         if(p && p.catch) p.catch(function(){
+          if(gen !== voiceGen) return;
           slotFallback(id);
           if(voiceSafetyTimer) clearTimeout(voiceSafetyTimer);
           voiceSafetyTimer = setTimeout(finish, voiceFallbackDur(id));
@@ -1411,7 +1420,7 @@
     }
     // no real file (or Audio failed): synth tone, then the next line
     slotFallback(id);
-    setTimeout(function(){ voiceBusy = false; voicePlayNext(); }, voiceFallbackDur(id));
+    setTimeout(function(){ if(gen !== voiceGen) return; voiceBusy = false; voicePlayNext(); }, voiceFallbackDur(id));
   }
   function playVoiceSlot(id){
     if(!soundOn) return; // the HUD sound button mutes slots too
@@ -1422,6 +1431,7 @@
     voicePlayNext();
   }
   function stopVoiceQueue(){
+    voiceGen++; // any line/timer from before the interrupt is now stale
     voiceQueue.length = 0;
     if(voiceSafetyTimer){ clearTimeout(voiceSafetyTimer); voiceSafetyTimer = null; }
     if(voiceCurrent){ try{ voiceCurrent.pause(); }catch(e){} voiceCurrent = null; }
@@ -2889,6 +2899,9 @@
       // v31: voices queue in order — whistle, then Mama's catch shout,
       // then the streak line, then the rider's excuse, then Mama's reply.
       // The queue starts each line only when the previous one really ends.
+      // v33: a new catch interrupts the previous bike's voices at once,
+      // so the whistle + new lines are heard immediately, never delayed.
+      stopVoiceQueue();
       playVoiceSlot('whistle_blow');
       playVoiceSlot('catch_shout');
       if(streak === 3) playVoiceSlot('streak_form');
@@ -2930,6 +2943,7 @@
     } else {
       hearts -= 1; wrong += 1; streak = 0;
       sfxBuzz();
+      stopVoiceQueue(); // v33: wrong-whistle line is immediate too
       playVoiceSlot('wrong_helmet');
       try{ if(navigator.vibrate) navigator.vibrate([70, 40, 70]); }catch(e){}
       renderHUD();
