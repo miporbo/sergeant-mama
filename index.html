@@ -32,7 +32,8 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Archivo:wght@700;800;900&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Archivo:wght@700;800;900&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Archivo:wght@700;800;900&display=swap" rel="stylesheet"></noscript>
 <style>
   :root{
     --ink:#17211a;
@@ -777,7 +778,7 @@
       <div class="sun"></div>
       <span class="badge">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>
-        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৩৩
+        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৩৪
       </span>
       <div class="buildings" aria-hidden="true">
         <div class="bld" style="height:62px;background:#e2725b"></div>
@@ -1024,7 +1025,6 @@
 
 </div>
 
-<script src="assets/three.min.js"></script>
 <script>
 (function(){
   "use strict";
@@ -1110,6 +1110,36 @@
   window.addEventListener('error', function(e){
     if(playing) showError('একটা সমস্যা হয়েছে: ' + (e.message || 'অজানা ত্রুটি'));
   });
+
+  // ---------- lazy Three.js (v34) ----------
+  // three.min.js (866 KB) used to load render-blocking before the start
+  // screen could show. Now it loads only when the player presses Play
+  // (or touches a Play button), with a loading state if they are faster
+  // than the download. The start screen paints first, instantly.
+  var threeLoadPromise = null, startPending = false;
+  function loadThree(){
+    if(typeof THREE !== 'undefined') return Promise.resolve(true);
+    if(threeLoadPromise) return threeLoadPromise;
+    threeLoadPromise = new Promise(function(resolve){
+      var sc = document.createElement('script');
+      sc.src = 'assets/three.min.js'; sc.async = true;
+      sc.onload = function(){ resolve(typeof THREE !== 'undefined'); };
+      sc.onerror = function(){ threeLoadPromise = null; resolve(false); };
+      document.head.appendChild(sc);
+    });
+    return threeLoadPromise;
+  }
+  function setPlayLoading(on){
+    ['btnPlay','btnShift','btnRestart'].forEach(function(id){
+      var b = document.getElementById(id); if(!b) return;
+      b.disabled = !!on; b.setAttribute('aria-busy', on ? 'true' : 'false');
+    });
+    var bp = document.getElementById('btnPlay');
+    if(bp){
+      if(on){ if(!bp.dataset.origHtml) bp.dataset.origHtml = bp.innerHTML; bp.textContent = 'লোড হচ্ছে… একটু অপেক্ষা করো'; }
+      else if(bp.dataset.origHtml){ bp.innerHTML = bp.dataset.origHtml; }
+    }
+  }
 
   // ---------- Places / state ----------
   var PLACES = [
@@ -3203,7 +3233,8 @@
     if(!playing) { paused = false; if(pauseOverlay) pauseOverlay.classList.remove('show'); return; }
     paused = !!p;
     if(pauseOverlay) pauseOverlay.classList.toggle('show', paused);
-    if(paused) clearDrive();
+    if(paused){ clearDrive(); stopLoop(); }
+    else if(playing) startLoop();
   }
   if(btnPause) btnPause.addEventListener('click', function(){ setPaused(!paused); if(btnPause.blur) btnPause.blur(); });
   var btnResume = document.getElementById('btnResume');
@@ -3293,6 +3324,10 @@
   }
 
   // ---------- main loop ----------
+  // v34: the loop runs ONLY while playing. It used to run from page load,
+  // behind the start screen, burning CPU/GPU nobody could see.
+  function startLoop(){ if(rafId == null){ lastTime = 0; lastFrameAt = 0; rafId = requestAnimationFrame(frame); } }
+  function stopLoop(){ if(rafId != null){ cancelAnimationFrame(rafId); rafId = null; } }
   function frame(now){
     rafId = requestAnimationFrame(frame);
     try{
@@ -3729,6 +3764,17 @@
 
   // ---------- game flow ----------
   function startGame(mode){
+    if(typeof THREE !== 'undefined'){ startGameNow(mode); return; }
+    if(startPending || rotBlocked) return;
+    startPending = true; setPlayLoading(true);
+    audio(); // unlock sound inside the Play tap, before the async load
+    loadThree().then(function(ok){
+      startPending = false; setPlayLoading(false);
+      if(ok) startGameNow(mode);
+      else { showScreen('game'); showError('থ্রি-ডি লাইব্রেরি লোড হয়নি। ইন্টারনেট চেক করে আবার চেষ্টা করো।'); }
+    });
+  }
+  function startGameNow(mode){
     // the tapped button must not keep focus: a focused Play/Restart button
     // would swallow Space (re-click) and fight the WASD keys
     if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -3767,6 +3813,7 @@
     try{ glWrap.setAttribute('tabindex','0'); glWrap.focus({ preventScroll:true }); }catch(e){}
     applyPlace(false);
     playing = true;
+    startLoop();
     playVoiceSlot('duty_start');
     spawnOpeningBikes();
   }
@@ -3781,7 +3828,7 @@
 
   function gameOver(){
     if(!playing) return;
-    playing = false; paused = false; clearDrive(); hideNearWhistle();
+    playing = false; paused = false; clearDrive(); hideNearWhistle(); stopLoop();
     // personal best (local, guarded)
     var _best = loadBest();
     _best.games += 1;
@@ -4088,10 +4135,15 @@
     });
   }
 
+  // touching a Play button starts the Three.js download a moment early
+  ['btnPlay','btnShift'].forEach(function(id){
+    var b = document.getElementById(id);
+    if(b) b.addEventListener('pointerdown', function(){ loadThree(); }, { passive:true });
+  });
   document.getElementById('btnPlay').addEventListener('click', function(){ startGame('endless'); });
   document.getElementById('btnShift').addEventListener('click', function(){ startGame('shift'); });
   document.getElementById('btnRestart').addEventListener('click', function(){ startGame(gameMode); });
-  document.getElementById('btnHome').addEventListener('click', function(){ playing = false; renderStartBest(); renderRankBox(); renderDiaryButton(); renderDailyBox(); renderWeeklyBox(); showScreen('start'); });
+  document.getElementById('btnHome').addEventListener('click', function(){ playing = false; stopLoop(); renderStartBest(); renderRankBox(); renderDiaryButton(); renderDailyBox(); renderWeeklyBox(); showScreen('start'); });
   document.getElementById('btnDiary').addEventListener('click', openDiary);
   document.getElementById('btnDiaryClose').addEventListener('click', closeDiary);
   var diaryOverlayEl = document.getElementById('diaryOverlay');
@@ -4108,13 +4160,9 @@
   updateRotateGate();
   updatePatrolMid();
   showScreen('start');
-  // Build the 3D world up-front so Play starts instantly; render loop runs
-  // behind the start screen and takes over when the game screen shows.
-  if(initGL()){
-    applyPlace(false);
-    if(!sgPos) sgPos = new THREE.Vector3(0, 0, 4.6);
-    rafId = requestAnimationFrame(frame);
-  }
+  // v34: do NOT build the 3D world or run the render loop behind the
+  // start screen. Three.js loads on Play (loadThree), initGL builds the
+  // world inside startGameNow, and startLoop begins rendering then.
 
   // ---- Headless-test handle (v30) ----
   // Lets automated checks drive the REAL game in headless Chrome: read
@@ -4124,7 +4172,7 @@
   // for walking over to the bike (steering itself is unchanged).
   window.__smTest = {
     state: function(){
-      return { playing:playing, paused:paused, caught:caught, fine:fine,
+      return { playing:playing, paused:paused, caught:caught, fine:fine, threeLoaded:(typeof THREE !== 'undefined'), loopRunning:(rafId != null),
         hearts:hearts, wrong:wrong, escaped:escaped, streak:streak,
         place:PLACES[placeIndex].name, placeIndex:placeIndex, mode:gameMode,
         shiftTimeLeft:shiftTimeLeft, bikes:bikes.length,
