@@ -30,6 +30,9 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"VideoGame","name":"সার্জেন্ট মামা: হুইসেল ওয়ালা","alternateName":"Sergeant Mama: Whistle Wala","description":"ফ্রি ঢাকা ট্রাফিক ব্রাউজার গেম Sergeant Mama, ইনস্টল লাগবে না। সার্জেন্ট মামা হয়ে হেলমেট ছাড়া ও এক বাইকে ৩ জন চালক ধরো, ৫০০ টাকা জরিমানা দাও। ফোনে খেলো!","url":"https://miporbo.github.io/sergeant-mama/","image":"https://miporbo.github.io/sergeant-mama/og-image.png","author":{"@type":"Person","name":"Md. Majharul Islam Porbo"},"genre":["Traffic","Arcade","Casual"],"gamePlatform":"Web Browser","operatingSystem":"Any","applicationCategory":"Game","inLanguage":"bn","offers":{"@type":"Offer","price":"0","priceCurrency":"BDT","availability":"https://schema.org/InStock"}}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "সার্জেন্ট মামা গেমটা কি ফ্রি?", "acceptedAnswer": {"@type": "Answer", "text": "হ্যাঁ, সার্জেন্ট মামা: হুইসেল ওয়ালা পুরোপুরি ফ্রি। খেলতে কোনো টাকা লাগে না।"}}, {"@type": "Question", "name": "গেমটা কি ইনস্টল করতে হবে?", "acceptedAnswer": {"@type": "Answer", "text": "না, কিছুই ইনস্টল করতে হবে না। লিংকটা খুললেই ব্রাউজারেই খেলা শুরু করা যায়।"}}, {"@type": "Question", "name": "ফোনে কি এই গেম চলবে?", "acceptedAnswer": {"@type": "Answer", "text": "হ্যাঁ, ফোনের ব্রাউজারেই চলবে। ফোনটা ল্যান্ডস্কেপে, মানে আড়াআড়ি ধরে খেললে সবচেয়ে ভালো লাগবে। ল্যাপটপ বা পিসিতেও খেলা যায়।"}}, {"@type": "Question", "name": "গেমটা কে বানিয়েছে?", "acceptedAnswer": {"@type": "Answer", "text": "গেমটা বানিয়েছেন Md. Majharul Islam Porbo, ঢাকার একজন ডিপ্লোমা শিক্ষার্থী।"}}]}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Archivo:wght@700;800;900&display=swap" onload="this.onload=null;this.rel='stylesheet'">
@@ -747,6 +750,19 @@
     .diary-list{grid-template-columns:1fr 1fr; padding:10px 12px}
     .diary-note{padding:7px 14px 9px; font-size:12.5px}
   }
+
+  /* v36: crawlable game description below the start screen */
+  .about-game{padding:22px 18px 34px; border-top:2px solid var(--line); background:var(--paper); color:var(--ink); line-height:1.65; font-size:15.5px}
+  .about-game h2{font-size:22px; margin:0 0 10px; line-height:1.3}
+  .about-game h3{font-size:18px; margin:20px 0 8px; line-height:1.35}
+  .about-game p{margin:0 0 12px}
+  .about-game ul{margin:0 0 12px; padding-left:22px}
+  .about-game li{margin-bottom:6px}
+  .about-game .faq-q{font-weight:800; margin:14px 0 4px}
+  @media (orientation: landscape) and (max-height:600px){
+    #startScreen{grid-template-rows:auto auto auto auto}
+    #startScreen .about-game{grid-column:1 / -1; grid-row:4; padding:16px 6px 28px}
+  }
 </style>
 </head>
 <body>
@@ -780,7 +796,7 @@
       <div class="sun"></div>
       <span class="badge">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>
-        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৩৫
+        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৩৬
       </span>
       <div class="buildings" aria-hidden="true">
         <div class="bld" style="height:62px;background:#e2725b"></div>
@@ -835,6 +851,32 @@
       </div>
       <p class="credit-line">তৈরি করেছেন: <b>মো. মাজহারুল ইসলাম পর্ব</b><br>© ২০২৬ মো. মাজহারুল ইসলাম পর্ব — সর্বস্বত্ব সংরক্ষিত</p>
     </div>
+
+    <article class="about-game" id="aboutGame">
+      <h2>সার্জেন্ট মামা গেমটা সম্পর্কে (Sergeant Mama)</h2>
+      <p>সার্জেন্ট মামা: হুইসেল ওয়ালা হলো ঢাকার ট্রাফিক নিয়ে বানানো একটা ফ্রি ব্রাউজার গেম। এই গেমে তুমি নিজেই ঢাকার রাস্তার সার্জেন্ট মামা। থ্রি-ডি ঢাকার মোড়ে মোড়ে টহল দিয়ে তোমাকে খুঁজে বের করতে হবে কোন বাইক চালক নিয়ম ভাঙছে, তারপর বাঁশি বাজিয়ে তাকে ধরতে হবে।</p>
+      <p>দুই ধরনের নিয়ম ভাঙা ধরতে হবে। এক, হেলমেট ছাড়া বাইক চালানো। দুই, এক বাইকে তিনজন ওঠা। ঠিকমতো ধরতে পারলেই ৫০০ টাকা জরিমানার চালান। কিন্তু সাবধান, হেলমেট পরা ঠিকঠাক চালককে ভুল করে বাঁশি দিলে একটা হার্ট যাবে। মোট তিনটা হার্ট আছে, তিনবার ভুল করলেই ডিউটি শেষ। বাইক পালিয়ে গেলে হার্ট যাবে না, শুধু ধারাবাহিক ধরা ভেঙে যাবে।</p>
+      <p>খেলা শুরু হয় ফার্মগেট থেকে। পাঁচটা বাইক ধরলে যাওয়া যাবে বিজয় সরণি, দশটা ধরলে শাহবাগ, আর পনেরোটা ধরলে গুলিস্তান। প্রতিটা জায়গার নিজের সাজ আর রঙ আছে, যেমন শাহবাগে ফুলের দোকান আর গুলিস্তানে বাজারের ভিড়। চালকরা ধরা পড়লে মজার মজার অজুহাত দেয়, সেগুলো অজুহাতের ডায়েরিতে জমা হয়। বেশি বাইক ধরলে পদবিও বাড়ে, কনস্টেবল থেকে সার্জেন্ট, তারপর ইন্সপেক্টর।</p>
+      <p>দুইভাবে খেলা যায়। সাধারণ খেলায় যত পারো বাইক ধরো। আর ডিউটি শিফটে মাত্র ৯০ সেকেন্ডে আটটা বাইক ধরার লক্ষ্য থাকে। মাঝে মাঝে মোড়ে জ্যাম লেগে যায়, তখন জ্যাম ছাড়ানোর মিশনও আসে। প্রতিদিন একটা করে আজকের চ্যালেঞ্জও থাকে।</p>
+      <p>গেমটা সম্পূর্ণ ফ্রি, আর কিছু ইনস্টল করতে হয় না। ফোনের ব্রাউজারে ল্যান্ডস্কেপে ধরে খেলা যায়, ল্যাপটপ বা পিসিতেও চলে। লিংকটা খুললেই ডিউটি শুরু।</p>
+      <h3>কীভাবে খেলবে (How to Play)</h3>
+      <ul>
+        <li>ল্যাপটপ বা পিসিতে W, S, A, D চেপে সার্জেন্ট মামাকে চালাও, আর স্পেস চাপলেই বাঁশি বাজবে।</li>
+        <li>ফোনে পর্দার বোতাম দিয়ে চালাও। চাইলে সেটিংস থেকে জয়স্টিক চালু করা যায়, বামেরটা দিয়ে ঘোরানো আর ডানটা দিয়ে সামনে-পেছনে যাওয়া।</li>
+        <li>কোনো বাইকের কাছে গেলে তার মাথার উপরে বাঁশির বোতাম আসবে। মাথা দেখে আর জন গুনে শুধু হেলমেট-ছাড়া বা তিনজনের বাইকেই ট্যাপ করো।</li>
+        <li>ফোনে খেললে ফোনটা আড়াআড়ি, মানে ল্যান্ডস্কেপে ধরো।</li>
+      </ul>
+      <p lang="en">Sergeant Mama: Whistle Wala is a free Dhaka traffic browser game by Md. Majharul Islam Porbo. You play a traffic sergeant on the streets of Dhaka, catching motorbike riders without helmets and bikes carrying three people, and fining them 500 taka. No download or install is needed — it runs in the browser on phone and PC.</p>
+      <h3>সাধারণ প্রশ্ন</h3>
+      <p class="faq-q">সার্জেন্ট মামা গেমটা কি ফ্রি?</p>
+      <p>হ্যাঁ, সার্জেন্ট মামা: হুইসেল ওয়ালা পুরোপুরি ফ্রি। খেলতে কোনো টাকা লাগে না।</p>
+      <p class="faq-q">গেমটা কি ইনস্টল করতে হবে?</p>
+      <p>না, কিছুই ইনস্টল করতে হবে না। লিংকটা খুললেই ব্রাউজারেই খেলা শুরু করা যায়।</p>
+      <p class="faq-q">ফোনে কি এই গেম চলবে?</p>
+      <p>হ্যাঁ, ফোনের ব্রাউজারেই চলবে। ফোনটা ল্যান্ডস্কেপে, মানে আড়াআড়ি ধরে খেললে সবচেয়ে ভালো লাগবে। ল্যাপটপ বা পিসিতেও খেলা যায়।</p>
+      <p class="faq-q">গেমটা কে বানিয়েছে?</p>
+      <p>গেমটা বানিয়েছেন Md. Majharul Islam Porbo, ঢাকার একজন ডিপ্লোমা শিক্ষার্থী।</p>
+    </article>
   </section>
 
   <!-- GAME (3D) -->
