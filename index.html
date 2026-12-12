@@ -830,7 +830,7 @@
         <button type="button" class="btn-mode diary-btn" id="btnDiary">অজুহাতের ডায়েরি<small id="diaryBtnNote">সংগ্রহ দেখো</small></button>
         <button type="button" class="btn-mode diary-btn" id="btnSettings">সেটিংস<small>জয়স্টিক • কন্ট্রোল</small></button>
       </div>
-      <p class="credit-line">তৈরি করেছেন: <b>মো. মাজহারুল ইসলাম পরবো</b><br>© ২০২৬ মো. মাজহারুল ইসলাম পরবো — সর্বস্বত্ব সংরক্ষিত</p>
+      <p class="credit-line">তৈরি করেছেন: <b>মো. মাজহারুল ইসলাম পর্ব</b><br>© ২০২৬ মো. মাজহারুল ইসলাম পর্ব — সর্বস্বত্ব সংরক্ষিত</p>
     </div>
   </section>
 
@@ -940,7 +940,7 @@
       </div>
 
       <div class="funny" id="funnyLine">হেলমেট ছাড়া বের হলে মামা থাকে — আজ সবাই বুঝল।</div>
-      <div class="news-foot" id="newsFoot">তৈরি করেছেন: মো. মাজহারুল ইসলাম পরবো • © ২০২৬ মো. মাজহারুল ইসলাম পরবো — সর্বস্বত্ব সংরক্ষিত</div>
+      <div class="news-foot" id="newsFoot">তৈরি করেছেন: মো. মাজহারুল ইসলাম পর্ব • © ২০২৬ মো. মাজহারুল ইসলাম পর্ব — সর্বস্বত্ব সংরক্ষিত</div>
     </div>
 
     <div class="over-side">
@@ -3902,7 +3902,7 @@
     var fjEl = document.getElementById('finalJam'); if(fjEl) fjEl.textContent = bn(jamCleared);
     var fdEl = document.getElementById('finalDaily'); if(fdEl) fdEl.textContent = dailyState.done ? 'শেষ হয়েছে!' : bn(dailyProgress()) + '/' + bn(DAILY_DEFS[dailyState.def].target);
     var fwEl = document.getElementById('finalWeekly'); if(fwEl) fwEl.textContent = weeklyState.games>0 ? ('ধরা '+bn(weeklyState.bestCaught)+'টা • '+bn(weeklyState.bestFine)+' টাকা') : '—';
-    var nfEl = document.getElementById('newsFoot'); if(nfEl && GAME_URL) nfEl.innerHTML = 'তৈরি করেছেন: মো. মাজহারুল ইসলাম পরবো • © ২০২৬ মো. মাজহারুল ইসলাম পরবো — সর্বস্বত্ব সংরক্ষিত<br>' + GAME_URL;
+    var nfEl = document.getElementById('newsFoot'); if(nfEl && GAME_URL) nfEl.innerHTML = 'তৈরি করেছেন: মো. মাজহারুল ইসলাম পর্ব • © ২০২৬ মো. মাজহারুল ইসলাম পর্ব — সর্বস্বত্ব সংরক্ষিত<br>' + GAME_URL;
     document.getElementById('finalCaught').textContent = bn(caught);
     document.getElementById('finalFine').textContent = bn(fine);
     document.getElementById('finalWrong').textContent = bn(wrong);
@@ -3948,7 +3948,7 @@
       'তোমার সেরা: ধরা ' + bn(_best.caught) + 'টা • জরিমানা ' + bn(_best.fine) + ' টাকা\n' +
       'নিয়ম ২টা: হেলমেট নেই, আর এক বাইকে ৩ জন।\n' +
       'তুমি কয়টা ধরতে পারো? সার্জেন্ট মামা: হুইসেল ওয়ালা খেলে দেখো!' +
-      '\nতৈরি করেছেন: মো. মাজহারুল ইসলাম পরবো • © ২০২৬ সর্বস্বত্ব সংরক্ষিত' +
+      '\nতৈরি করেছেন: মো. মাজহারুল ইসলাম পর্ব • © ২০২৬ সর্বস্বত্ব সংরক্ষিত' +
       '\nএই সপ্তাহের সেরা (আমার ফোনে): ধরা ' + bn(weeklyState.bestCaught) + 'টা • জরিমানা ' + bn(weeklyState.bestFine) + ' টাকা' +
       '\nগেমের লিংক: ' + shareUrl;
     var enc = encodeURIComponent(lastResultText);
@@ -4121,7 +4121,7 @@
       for(var fi=0; fi<Math.min(2, fl.length); fi++){ g.fillText(fl[fi], 540, fyy); fyy += 30; }
       // footer — safely inside the inner border (bottom edge 1310)
       g.font = '700 20px "Hind Siliguri", sans-serif'; g.fillStyle = '#555555';
-      g.fillText('তৈরি করেছেন: মো. মাজহারুল ইসলাম পরবো  •  © ২০২৬ সর্বস্বত্ব সংরক্ষিত', 540, 1302);
+      g.fillText('তৈরি করেছেন: মো. মাজহারুল ইসলাম পর্ব  •  © ২০২৬ সর্বস্বত্ব সংরক্ষিত', 540, 1302);
       g.font = '700 28px "Hind Siliguri", sans-serif'; g.fillStyle = '#555555';
       if(GAME_URL){ g.font = '700 24px "Hind Siliguri", sans-serif'; g.fillStyle = '#0b5c42'; g.fillText(GAME_URL, 540, 1276); }
       else g.fillText('আজকের চালান খাতা • টহল বিভাগ • হেলমেট পরে এসো', 540, 1284);
