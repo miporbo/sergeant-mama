@@ -4,7 +4,7 @@
 ঢাকার ট্রাফিক সার্জেন্ট মামা হয়ে হেলমেট ছাড়া ও এক বাইকে ৩ জন চালক ধরো,
 ৫০০ টাকা জরিমানা দাও। ফোন ও পিসি, দুইটাতেই ব্রাউজারে খেলা যায়।
 
-**লাইভ গেম খেলো:** https://miporbo.github.io/sergeant-mama/
+**লাইভ গেম খেলো:** https://sergeant-mama.pages.dev/
 
 তৈরি করেছেন: **মো. মাজহারুল ইসলাম পর্ব** (Md. Majharul Islam Porbo)  
 © ২০২৬ মো. মাজহারুল ইসলাম পর্ব — সর্বস্বত্ব সংরক্ষিত
@@ -40,7 +40,7 @@ var GAME_URL = '';
 এভাবে:
 
 ```js
-var GAME_URL = 'https://miporbo.github.io/sergeant-mama/';
+var GAME_URL = 'https://sergeant-mama.pages.dev/';
 ```
 
 তারপর ফাইলটা আবার আপলোড করো। তাহলে শেয়ার লেখা, WhatsApp/Facebook লিংক,

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://miporbo.github.io/sergeant-mama/sitemap.xml
+Sitemap: https://sergeant-mama.pages.dev/sitemap.xml
