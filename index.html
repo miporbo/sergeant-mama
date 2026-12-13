@@ -480,21 +480,21 @@
        single column was 630px tall in a 390px viewport, so the sticky Play
        bar slid up and COVERED the weekly/rank boxes. Now everything fits
        with Play fully visible and nothing overlapped. */
-    #startScreen{display:grid; grid-template-columns:minmax(0,1fr) 320px; grid-template-rows:auto auto auto; gap:6px 12px; padding:6px 12px; align-content:start}
+    #startScreen{display:grid; grid-template-columns:minmax(0,1fr) 320px; grid-template-rows:auto auto auto; gap:4px 12px; padding:4px 12px; align-content:start}
     #startScreen .title-wrap{grid-column:1; grid-row:1; padding:0; text-align:left}
-    #startScreen .title-wrap h1{font-size:25px; margin:2px 0}
+    #startScreen .title-wrap h1{font-size:23px; margin:1px 0}
     #startScreen .tagline{display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; font-size:13px; line-height:1.45}
     #startScreen .en-subtitle{font-size:10.5px; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-    #startScreen .daily-box{grid-column:1; grid-row:2; margin:0; padding:8px 12px}
-    #startScreen .weekly-box{grid-column:1; grid-row:3; margin:0; padding:8px 12px}
+    #startScreen .daily-box{grid-column:1; grid-row:2; margin:0; padding:6px 12px}
+    #startScreen .weekly-box{grid-column:1; grid-row:3; margin:0; padding:6px 12px}
     #startScreen .rank-box{grid-column:2; grid-row:1; margin:0; padding:5px 12px}
     #startScreen .rules{grid-column:2; grid-row:2; margin:0; padding:6px 12px; gap:4px}
     #startScreen .rules p{font-size:12px; line-height:1.35}
-    #startScreen .play-wrap{grid-column:2; grid-row:3; position:static; margin:0; padding:6px 10px; border:2px solid var(--line); border-radius:16px; box-shadow:none}
+    #startScreen .play-wrap{grid-column:2; grid-row:3; position:static; margin:0; padding:4px 10px; border:2px solid var(--line); border-radius:16px; box-shadow:none}
     #startScreen .btn-mode{min-height:36px; padding:4px 8px; font-size:13.5px}
     #startScreen .btn-mode small{font-size:10.5px}
-    .btn-play{min-height:44px; font-size:19px; padding:10px}
-    .credit-line{font-size:10.5px; margin-top:4px; line-height:1.4}
+    .btn-play{min-height:40px; font-size:18px; padding:8px}
+    .credit-line{font-size:10px; margin-top:2px; line-height:1.35}
     .nav-arrow .arr{width:38px; height:38px}
     .place-banner{top:26%}
   }
@@ -800,7 +800,7 @@
       <div class="sun"></div>
       <span class="badge">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>
-        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৩৭
+        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৩৮
       </span>
       <div class="buildings" aria-hidden="true">
         <div class="bld" style="height:62px;background:#e2725b"></div>
@@ -816,6 +816,7 @@
       <h1>সার্জেন্ট মামা <span>হুইসেল ওয়ালা</span></h1>
       <p class="en-subtitle">Sergeant Mama: Whistle Wala — Free Dhaka Traffic Browser Game</p>
       <p class="tagline">ঢাকার রাস্তায় টহল দাও — ভুল বাইক ধরলেই ৫০০ টাকা চালান।</p>
+      <p style="display:inline-block;margin:6px auto 0;padding:3px 12px;border-radius:999px;background:#fff3cd;border:1px solid #e6c65c;color:#6b5300;font-size:12.5px;font-weight:700;line-height:1.4">নতুন ঠিকানা আসছে: sergeant-mama.js.org</p>
     </div>
 
     <div class="daily-box" id="dailyBox">
