@@ -311,6 +311,10 @@
     flex:0 0 auto;
   }
   .hint-bar b{color:var(--yellow)}
+  /* v42: after the first catch (or 15s) the long how-to text hides and
+     only the place/next-place line stays, giving the 3D view its height back */
+  .hint-bar.compact{padding:5px 10px; font-size:13px}
+  .hint-bar.compact .hint-long,.hint-bar.compact .hint-short{display:none}
   .hint-short{display:none}
   /* Phone layout: compact HUD + one-line hint so the 3D view keeps a good
      ratio and the whistle button always stays on screen. */
@@ -484,7 +488,7 @@
     #startScreen{display:grid; grid-template-columns:minmax(0,1fr) 320px; grid-template-rows:auto auto auto; gap:4px 12px; padding:4px 12px; align-content:start}
     #startScreen .title-wrap{grid-column:1; grid-row:1; padding:0; text-align:left}
     #startScreen .title-wrap h1{font-size:23px; margin:1px 0}
-    #startScreen .tagline{display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; font-size:13px; line-height:1.45}
+    #startScreen .tagline{font-size:11.5px; line-height:1.4; white-space:nowrap; overflow:visible}
     #startScreen .en-subtitle{font-size:10.5px; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
     #startScreen .daily-box{grid-column:1; grid-row:2; margin:0; padding:6px 12px}
     #startScreen .weekly-box{grid-column:1; grid-row:3; margin:0; padding:6px 12px}
@@ -801,7 +805,7 @@
       <div class="sun"></div>
       <span class="badge">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>
-        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৪১
+        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৪২
       </span>
       <div class="buildings" aria-hidden="true">
         <div class="bld" style="height:62px;background:#e2725b"></div>
@@ -936,7 +940,7 @@
       </div>
       <div class="gl-error" id="glError"></div>
     </div>
-    <div class="hint-bar"><span class="hint-long">উপরের <b>তীর</b> সবচেয়ে কাছের বাইকের দিক দেখায় &nbsp;•&nbsp; কাছে গেলে <b>প্রতিটা বাইকের</b> মাথার উপরে <b>বাঁশি বোতাম</b> আসবে — <b>মাথা দেখে আর জন গুনে</b> শুধু হেলমেট-ছাড়া বা <b>৩ জনের</b> বাইকেই ট্যাপ করো &nbsp;•&nbsp; বাইক <b>পালিয়ে গেলে হার্ট যাবে না</b>, শুধু ধারাবাহিক ভাঙবে &nbsp;•&nbsp; ল্যাপটপে <b>স্পেস</b> = বাঁশি</span><span class="hint-short"><b>তীর</b> ধরে বাইকের <b>কাছে যাও</b> — <b>মাথা দেখে</b> হেলমেট-ছাড়া বা <b>৩ জনের</b> বাইকের <b>মাথার উপরের বাঁশি বোতামে</b> ট্যাপ = <b>চালান</b> • পালালে <b>হার্ট যাবে না</b></span><span class="patrol-info"> • <b id="patrolPlace">ফার্মগেট</b><span class="patrol-dash"> — </span><span id="patrolNext">আরও ৫টা ধরলে বিজয় সরণি</span></span></div>
+    <div class="hint-bar" id="hintBar"><span class="hint-long">উপরের <b>তীর</b> সবচেয়ে কাছের বাইকের দিক দেখায় &nbsp;•&nbsp; কাছে গেলে <b>প্রতিটা বাইকের</b> মাথার উপরে <b>বাঁশি বোতাম</b> আসবে — <b>মাথা দেখে আর জন গুনে</b> শুধু হেলমেট-ছাড়া বা <b>৩ জনের</b> বাইকেই ট্যাপ করো &nbsp;•&nbsp; বাইক <b>পালিয়ে গেলে হার্ট যাবে না</b>, শুধু ধারাবাহিক ভাঙবে &nbsp;•&nbsp; ল্যাপটপে <b>স্পেস</b> = বাঁশি</span><span class="hint-short"><b>তীর</b> ধরে বাইকের <b>কাছে যাও</b> — <b>মাথা দেখে</b> হেলমেট-ছাড়া বা <b>৩ জনের</b> বাইকের <b>মাথার উপরের বাঁশি বোতামে</b> ট্যাপ = <b>চালান</b> • পালালে <b>হার্ট যাবে না</b></span><span class="patrol-info"> • <b id="patrolPlace">ফার্মগেট</b><span class="patrol-dash"> — </span><span id="patrolNext">আরও ৫টা ধরলে বিজয় সরণি</span></span></div>
   </section>
 
   <!-- GAME OVER — NEWSPAPER -->
@@ -2939,6 +2943,7 @@
   }
 
   function onCatchBike(bike){
+    compactHint(); // v42: player has it — shrink the hint bar
     if(!playing || bike.stopped) return;
     if(distToSergeant(bike) > CATCH_RANGE){
       chaseBike = bike; // sergeant runs after it himself
@@ -3289,6 +3294,14 @@
   if(btnPause) btnPause.addEventListener('click', function(){ setPaused(!paused); if(btnPause.blur) btnPause.blur(); });
   var btnResume = document.getElementById('btnResume');
   if(btnResume) btnResume.addEventListener('click', function(){ setPaused(false); });
+  document.addEventListener('keydown', function(e){
+    if(e.code !== 'Escape') return;
+    var so = document.getElementById('settingsOverlay');
+    var dyo = document.getElementById('diaryOverlay');
+    if(so && so.classList.contains('show')){ closeSettings(); return; }
+    if(dyo && dyo.classList.contains('show')){ closeDiary(); return; }
+    if(playing) setPaused(!paused);
+  });
   document.addEventListener('visibilitychange', function(){
     if(document.hidden && playing && !paused) setPaused(true);
   });
@@ -3824,6 +3837,12 @@
       else { showScreen('game'); showError('থ্রি-ডি লাইব্রেরি লোড হয়নি। ইন্টারনেট চেক করে আবার চেষ্টা করো।'); }
     });
   }
+  var hintTimer = null;
+  function compactHint(){
+    var hb = document.getElementById('hintBar');
+    if(hb) hb.classList.add('compact');
+    if(hintTimer){ clearTimeout(hintTimer); hintTimer = null; }
+  }
   function startGameNow(mode){
     // the tapped button must not keep focus: a focused Play/Restart button
     // would swallow Space (re-click) and fight the WASD keys
@@ -3863,6 +3882,10 @@
     try{ glWrap.setAttribute('tabindex','0'); glWrap.focus({ preventScroll:true }); }catch(e){}
     applyPlace(false);
     playing = true;
+    var hb0 = document.getElementById('hintBar');
+    if(hb0) hb0.classList.remove('compact');
+    if(hintTimer) clearTimeout(hintTimer);
+    hintTimer = setTimeout(compactHint, 15000);
     startLoop();
     playVoiceSlot('duty_start');
     spawnOpeningBikes();
