@@ -805,7 +805,7 @@
       <div class="sun"></div>
       <span class="badge">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>
-        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৪২
+        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৪৩
       </span>
       <div class="buildings" aria-hidden="true">
         <div class="bld" style="height:62px;background:#e2725b"></div>
@@ -1214,6 +1214,147 @@
     if(Math.abs(z) <= WORLD_Z) return true;
     return (Math.abs(x - MOR_X) <= 6.4 || Math.abs(x - MOR2_X) <= 6.4) && Math.abs(z) <= 34;
   }
+  // ----- v43 SOLID COLLISION (player review: Mama walked THROUGH pillars
+  // and parked cars). Static props register a circle or rotated box here
+  // when initGL builds them; place decorations register per-place so only
+  // the visible place is solid. Buildings need no collider: the walkable
+  // bounds above already stop Mama before their walls. Resolution is
+  // positional push-out along the contact normal only, so the tangential
+  // part of his step survives — he slides along a car/pillar edge and
+  // goes round it instead of sticking or passing through.
+  var MAMA_R = 0.38; // Mama's body radius (torso is 0.64 wide)
+  var colliders = [];                       // always-solid static props
+  var placeColliders = [[], [], [], []];    // per-place decorations
+  function addCircleCollider(x, z, r, place, tall){
+    var c = { kind:'c', x:x, z:z, r:r, tall:!!tall };
+    if(place == null) colliders.push(c); else placeColliders[place].push(c);
+  }
+  function addBoxCollider(x, z, hw, hd, rot, place, tall){
+    var c = { kind:'b', x:x, z:z, hw:hw, hd:hd, cos:Math.cos(rot||0), sin:Math.sin(rot||0), tall:!!tall };
+    if(place == null) colliders.push(c); else placeColliders[place].push(c);
+  }
+  // Push point (px,pz) with radius pr out of one collider. Returns the
+  // contact normal {x,z} when it pushed, else null. Writes into out.
+  function pushOutOf(c, px, pz, pr, out){
+    var dx = px - c.x, dz = pz - c.z;
+    if(c.kind === 'c'){
+      var rr = c.r + pr, d2 = dx*dx + dz*dz;
+      if(d2 >= rr*rr) return null;
+      var d = Math.sqrt(d2);
+      if(d < 0.0001){ out.x = c.x + rr; out.z = c.z; return { x:1, z:0 }; }
+      out.x = c.x + dx/d*rr; out.z = c.z + dz/d*rr;
+      return { x:dx/d, z:dz/d };
+    }
+    // rotated box: work in the box's local axes (Three rotation.y = rot)
+    var lx = dx*c.cos - dz*c.sin, lz = dx*c.sin + dz*c.cos;
+    var qx = Math.max(-c.hw, Math.min(c.hw, lx));
+    var qz = Math.max(-c.hd, Math.min(c.hd, lz));
+    var ex = lx - qx, ez = lz - qz, e2 = ex*ex + ez*ez;
+    var nlx, nlz, push;
+    if(e2 > 0.000001){
+      var ed = Math.sqrt(e2);
+      if(ed >= pr) return null;
+      nlx = ex/ed; nlz = ez/ed; push = pr - ed;
+      lx += nlx*push; lz += nlz*push;
+    } else {
+      // centre inside the box: leave by the nearest face
+      var pxFace = c.hw - Math.abs(lx) + pr, pzFace = c.hd - Math.abs(lz) + pr;
+      if(pxFace < pzFace){ nlx = lx >= 0 ? 1 : -1; nlz = 0; lx = nlx*(c.hw + pr); }
+      else { nlx = 0; nlz = lz >= 0 ? 1 : -1; lz = nlz*(c.hd + pr); }
+    }
+    out.x = c.x + lx*c.cos + lz*c.sin;
+    out.z = c.z - lx*c.sin + lz*c.cos;
+    return { x:nlx*c.cos + nlz*c.sin, z:-nlx*c.sin + nlz*c.cos };
+  }
+  var _colOut = { x:0, z:0 };
+  // Resolve Mama against static props, the current place's decorations,
+  // moving bikes and the bus. Bikes/bus only block and gently shove him
+  // aside — no accident, no heart loss, catch logic untouched (a stopped
+  // caught bike is not solid, so he can stand beside it). Returns the
+  // strongest contact normal, or null when he touched nothing.
+  function resolveColliders(){
+    if(!sgPos) return null;
+    var hit = null;
+    for(var iter=0; iter<2; iter++){
+      var lists = [colliders, placeColliders[placeIndex] || []];
+      for(var li=0; li<2; li++){
+        var list = lists[li];
+        for(var i=0; i<list.length; i++){
+          var c = list[i];
+          var mdx = sgPos.x - c.x, mdz = sgPos.z - c.z;
+          var reach = (c.kind === 'c' ? c.r : Math.max(c.hw, c.hd)) + MAMA_R + 0.6;
+          if(mdx*mdx + mdz*mdz > reach*reach) continue; // cheap broad-phase
+          var n = pushOutOf(c, sgPos.x, sgPos.z, MAMA_R, _colOut);
+          if(n){ sgPos.x = _colOut.x; sgPos.z = _colOut.z; hit = n; }
+        }
+      }
+      // moving bikes: body box along the bike (front +0.95, tail by riders)
+      for(var bi=0; bi<bikes.length; bi++){
+        var b = bikes[bi];
+        if(b.stopped || b.fadeOut) continue;
+        var bp = b.group.position;
+        var bdx = sgPos.x - bp.x, bdz = sgPos.z - bp.z;
+        if(bdx*bdx + bdz*bdz > 9) continue;
+        var bcx = b.riders >= 3 ? -0.48 : (b.riders >= 2 ? -0.17 : 0.05);
+        var bhw = b.riders >= 3 ? 1.44 : (b.riders >= 2 ? 1.12 : 0.95);
+        var brot = b.group.rotation.y;
+        var bcol = { kind:'b', x:bp.x + bcx*Math.cos(brot), z:bp.z - bcx*Math.sin(brot),
+                     hw:bhw, hd:0.34, cos:Math.cos(brot), sin:Math.sin(brot) };
+        // A bike that reaches Mama nudges him SIDEWAYS out of its lane
+        // (toward the nearer footpath on a dead-centre hit) instead of
+        // shoving him ahead of it down the road.
+        var blx = (sgPos.x-bcol.x)*bcol.cos - (sgPos.z-bcol.z)*bcol.sin;
+        var blz = (sgPos.x-bcol.x)*bcol.sin + (sgPos.z-bcol.z)*bcol.cos;
+        if(Math.abs(blx) < bhw + MAMA_R && Math.abs(blz) < 0.34 + MAMA_R){
+          var sideX = 0, sideZ = 0;
+          if(b.axis === 'ns') sideX = sgPos.x >= bp.x ? 1 : -1;
+          else sideZ = Math.abs(sgPos.z - bp.z) > 0.05 ? (sgPos.z > bp.z ? 1 : -1) : (bp.z >= 0 ? 1 : -1);
+          var localSign = (sideX*bcol.sin + sideZ*bcol.cos) >= 0 ? 1 : -1;
+          blz = localSign * (0.34 + MAMA_R);
+          sgPos.x = bcol.x + blx*bcol.cos + blz*bcol.sin;
+          sgPos.z = bcol.z - blx*bcol.sin + blz*bcol.cos;
+          hit = { x:sideX, z:sideZ };
+        } else {
+          var bn = pushOutOf(bcol, sgPos.x, sgPos.z, MAMA_R, _colOut);
+          if(bn){ sgPos.x = _colOut.x; sgPos.z = _colOut.z; hit = bn; }
+        }
+      }
+      // the city bus is solid too — it shoves Mama aside, never hurts him
+      var busObj2 = scene3 && scene3.userData.bus;
+      if(busObj2 && Math.abs(busObj2.position.x) < 112){
+        var ucol = { kind:'b', x:busObj2.position.x, z:busObj2.position.z, hw:3.3, hd:0.95, cos:1, sin:0 };
+        if(Math.abs(sgPos.x-ucol.x) < 3.3 && Math.abs(sgPos.z-ucol.z) < 0.95 + MAMA_R){
+          var uside = sgPos.z >= ucol.z ? 1 : -1;
+          sgPos.z = ucol.z + uside*(0.95 + MAMA_R);
+          hit = { x:0, z:uside };
+        } else {
+          var un = pushOutOf(ucol, sgPos.x, sgPos.z, MAMA_R, _colOut);
+          if(un){ sgPos.x = _colOut.x; sgPos.z = _colOut.z; hit = un; }
+        }
+      }
+    }
+    // a push-out must never leave him outside the patrol area
+    sgPos.x = Math.max(-WORLD_X, Math.min(WORLD_X, sgPos.x));
+    if(Math.abs(sgPos.z) > WORLD_Z && Math.abs(sgPos.x - MOR_X) > 6.4 && Math.abs(sgPos.x - MOR2_X) > 6.4)
+      sgPos.z = Math.max(-WORLD_Z, Math.min(WORLD_Z, sgPos.z));
+    sgPos.z = Math.max(-34, Math.min(34, sgPos.z));
+    return hit;
+  }
+  // Camera (height 3.3) only needs to avoid TALL props — pillars, poles,
+  // signboard — it legitimately flies over cars, carts and stalls.
+  function resolveCameraColliders(){
+    if(!camSmooth) return;
+    var lists = [colliders, placeColliders[placeIndex] || []];
+    for(var li=0; li<2; li++){
+      var list = lists[li];
+      for(var i=0; i<list.length; i++){
+        var c = list[i];
+        if(!c.tall) continue;
+        var n = pushOutOf(c, camSmooth.x, camSmooth.z, 0.3, _colOut);
+        if(n){ camSmooth.x = _colOut.x; camSmooth.z = _colOut.z; }
+      }
+    }
+  }
   var HEART_SVG = '<svg viewBox="0 0 24 24" fill="#d92d20"><path d="M12 21C7 16.8 2.5 13.2 2.5 8.9 2.5 6 4.7 3.8 7.5 3.8c1.7 0 3.4.9 4.5 2.4 1.1-1.5 2.8-2.4 4.5-2.4 2.8 0 5 2.2 5 5.1C21.5 13.2 17 16.8 12 21z"/></svg>';
   var BIKE_COLORS = [0xd92d20, 0x12805c, 0x175cd3, 0xdc6803, 0xb54708, 0x0e7490];
   var SHIRTS = [0x37474f, 0x8d3b2f, 0x1f5fa8, 0x51683a, 0xa85b12, 0x70543a];
@@ -1340,11 +1481,15 @@
   var jamActive = false, jamTimeLeft = 0, jamMorX = 0, jamCaught = 0, jamCooldown = 20, jamCleared = 0, jamWait = 0;
   function jamMorNear(x, z){ return (Math.abs(x - MOR_X) <= 16 && Math.abs(z) <= 12) || (Math.abs(x - MOR2_X) <= 16 && Math.abs(z) <= 12); }
   function jamMorCenter(x){ return Math.abs(x - MOR_X) < Math.abs(x - MOR2_X) ? MOR_X : MOR2_X; }
+  var lastJamShown = '';
   function renderJamBanner(){
     var b = document.getElementById('jamBanner'); if(!b) return;
-    if(!jamActive){ b.classList.remove('show'); return; }
-    b.textContent = 'মোড়ে জ্যাম! • মোড়ে ' + bn(JAM_TARGET) + 'টা ধরো • ' + bn(jamCaught) + '/' + bn(JAM_TARGET) + ' • বাকি ' + bnClock(jamTimeLeft);
-    b.classList.add('show');
+    if(!jamActive){ if(lastJamShown){ lastJamShown=''; b.classList.remove('show'); } return; }
+    // v43: this runs every frame during a jam — only touch the DOM when
+    // the shown second/count actually changes (per-frame text writes
+    // were one of the stutter sources on cheap phones)
+    var txt = 'মোড়ে জ্যাম! • মোড়ে ' + bn(JAM_TARGET) + 'টা ধরো • ' + bn(jamCaught) + '/' + bn(JAM_TARGET) + ' • বাকি ' + bnClock(jamTimeLeft);
+    if(txt !== lastJamShown){ lastJamShown = txt; b.textContent = txt; b.classList.add('show'); }
   }
   function startJam(){
     jamActive = true; jamTimeLeft = JAM_SECONDS; jamCaught = 0; jamMorX = jamMorCenter(sgPos.x);
@@ -1444,6 +1589,20 @@
   // once — the current line stops, the pending queue is cleared, and the
   // new catch's lines start immediately, so voices never lag behind the
   // action. Within one catch the order above still holds.
+  var voiceEls = {};        // slot id -> preloaded Audio element (v43)
+  function preloadVoices(){
+    // v43: fetch+decode all 11 clips once at Play, and reuse the same
+    // element per slot — creating a fresh Audio (network + decode) in
+    // the middle of a catch was a visible hitch on cheap phones.
+    Object.keys(VOICE_SLOTS).forEach(function(id){
+      if(voiceEls[id] || !voiceAudioUrls[id]) return;
+      try{
+        var a = new Audio(voiceAudioUrls[id]);
+        a.preload = 'auto'; a.volume = 0.95;
+        voiceEls[id] = a;
+      }catch(e){}
+    });
+  }
   var voiceQueue = [];      // slot ids waiting their turn
   var voiceCurrent = null;  // the Audio element playing right now (if any)
   var voiceBusy = false;    // true while one line is playing
@@ -1466,8 +1625,9 @@
     var gen = voiceGen;
     var url = voiceAudioUrls[id];
     if(url){
-      var a = null, done = false;
-      try{ a = new Audio(url); }catch(e){ a = null; }
+      var a = voiceEls[id] || null, done = false;
+      if(!a){ try{ a = new Audio(url); voiceEls[id] = a; }catch(e){ a = null; } }
+      if(a){ try{ a.pause(); a.currentTime = 0; }catch(e){} }
       if(a){
         voiceCurrent = a;
         a.volume = 0.95;
@@ -1477,20 +1637,20 @@
           voiceCurrent = null; voiceBusy = false;
           voicePlayNext();
         };
-        a.addEventListener('ended', finish);
-        a.addEventListener('loadedmetadata', function(){
+        a.onended = finish;
+        a.onloadedmetadata = function(){
           if(gen !== voiceGen) return;
           if(a.duration && isFinite(a.duration)){
             if(voiceSafetyTimer) clearTimeout(voiceSafetyTimer);
             voiceSafetyTimer = setTimeout(finish, a.duration * 1000 + 400);
           }
-        });
-        a.addEventListener('error', function(){
+        };
+        a.onerror = function(){
           if(gen !== voiceGen) return;
           slotFallback(id);
           if(voiceSafetyTimer) clearTimeout(voiceSafetyTimer);
           voiceSafetyTimer = setTimeout(finish, voiceFallbackDur(id));
-        });
+        };
         voiceSafetyTimer = setTimeout(finish, 8000); // safety net: never stuck
         var p = a.play();
         if(p && p.catch) p.catch(function(){
@@ -1781,15 +1941,41 @@
   var camLook = null;   // smoothed camera aim point (kills per-step jitter)
   var camBoundZ = 11.6; // smoothed camera z bound — widens over the mor
   var pixScale = 1, emaFrame = 1/60, lastFrameAt = 0, pixCooldown = 0; // adaptive render scale
+  var shadowTick = false; // v43: alternate-frame shadow updates on touch
+  var lastNavM = -1;
   var IS_COARSE = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
 
+  // v43 perf: materials and box geometries are SHARED from caches.
+  // Before, every box() and every spawned bike created brand-new
+  // materials/geometries (hundreds at world build, ~30 per bike spawn
+  // every ~1.5s) — allocation + GPU upload hitches the player felt as
+  // the game "stopping sometimes". Nothing mutates a mat() material
+  // (lamps/rings that change use their own), so sharing is safe; the
+  // bike fade-out already clones before making a material transparent.
+  var _matCache = {}, _boxGeoCache = {}, _geoCache = {};
   function mat(color, rough, metal){
-    return new THREE.MeshStandardMaterial({ color:color, roughness:(rough==null?0.9:rough), metalness:(metal==null?0:metal) });
+    var key = color + '|' + (rough==null?0.9:rough) + '|' + (metal==null?0:metal);
+    var m = _matCache[key];
+    if(!m){ m = new THREE.MeshStandardMaterial({ color:color, roughness:(rough==null?0.9:rough), metalness:(metal==null?0:metal) }); _matCache[key] = m; }
+    return m;
+  }
+  function geo(key, make){
+    var g = _geoCache[key];
+    if(!g){ g = make(); _geoCache[key] = g; }
+    return g;
   }
   function box(w,h,d,color,x,y,z,parent,rough){
-    var m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(color, rough));
+    var gkey = w + '|' + h + '|' + d;
+    var bg = _boxGeoCache[gkey];
+    if(!bg){ bg = new THREE.BoxGeometry(w,h,d); _boxGeoCache[gkey] = bg; }
+    var m = new THREE.Mesh(bg, mat(color, rough));
     m.position.set(x||0, y||0, z||0);
-    m.castShadow = true; m.receiveShadow = true;
+    // v43 perf: boxes do NOT cast shadows by default. Hundreds of small
+    // props (dashes, cups, crates, awnings) were each re-drawn into the
+    // shadow map every frame — a major cheap-phone stutter source.
+    // Mama, bikes, buildings, trees, pillars and parked vehicles still
+    // cast (enabled explicitly), which is where shadows actually read.
+    m.castShadow = false; m.receiveShadow = true;
     (parent||scene3).add(m);
     return m;
   }
@@ -1903,9 +2089,9 @@
     var dark = mat(0x171717, 0.55, 0.2);
     var chrome = mat(0xb8bec6, 0.3, 0.85);
     // wheels: tyre + lighter rim + hub so they read as real wheels, not discs
-    var wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.10, 20);
-    var rimGeo = new THREE.CylinderGeometry(0.20, 0.20, 0.11, 14);
-    var hubGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.13, 10);
+    var wheelGeo = geo('bikeWheel', function(){ return new THREE.CylinderGeometry(0.34, 0.34, 0.10, 20); });
+    var rimGeo = geo('bikeRim', function(){ return new THREE.CylinderGeometry(0.20, 0.20, 0.11, 14); });
+    var hubGeo = geo('bikeHub', function(){ return new THREE.CylinderGeometry(0.07, 0.07, 0.13, 10); });
     var rearWheelX = riders >= 3 ? -1.34 : (riders >= 2 ? -1.02 : -0.80);
     [rearWheelX, 0.80].forEach(function(wx){
       var w = new THREE.Mesh(wheelGeo, dark);
@@ -1963,7 +2149,7 @@
       var leg = box(0.13, 0.46, 0.14, 0x263238, -0.28, 0.62, az * 0.75, g, 0.8);
       leg.rotation.x = az > 0 ? 0.45 : -0.45; leg.rotation.z = 0.25;
     });
-    var head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 20, 16), mat(0xe8b07a, 0.55));
+    var head = new THREE.Mesh(geo('riderHead', function(){ return new THREE.SphereGeometry(0.23, 20, 16); }), mat(0xe8b07a, 0.55));
     head.position.set(-0.02, 1.54, 0); head.scale.set(1,1.05,1); head.castShadow = true; g.add(head);
     if(hasHelmet){
       var helmColors = [0xffb703, 0xff6d00, 0x00c2ff, 0xffe93b];
@@ -1974,7 +2160,7 @@
       // coloured rim around its base, so the silhouette itself — big round
       // bright shell vs small black hair cap — gives the answer at a glance
       // from the front, the side AND from behind.
-      var helm = new THREE.Mesh(new THREE.SphereGeometry(0.36, 24, 18, 0, Math.PI*2, 0, Math.PI*0.74), mat(helmColor, 0.16, 0.15));
+      var helm = new THREE.Mesh(geo('helmet', function(){ return new THREE.SphereGeometry(0.36, 24, 18, 0, Math.PI*2, 0, Math.PI*0.74); }), mat(helmColor, 0.16, 0.15));
       helm.position.set(-0.02, 1.57, 0); helm.scale.set(1.1,1.02,1.1); helm.castShadow = true; g.add(helm);
       // thick rim band around the dome base (the helmet's bottom edge)
       var rimBand = new THREE.Mesh(new THREE.CylinderGeometry(0.385, 0.395, 0.10, 24), mat(helmColor, 0.25, 0.1));
@@ -1994,7 +2180,7 @@
       // NO helmet: a SMALL, FLAT black hair cap — only the very top of the
       // head, so the head stays visibly smaller than a helmeted one and the
       // whole round skin face / jaw stays bare from every angle.
-      var hair = new THREE.Mesh(new THREE.SphereGeometry(0.235, 20, 14, 0, Math.PI*2, 0, Math.PI*0.40), mat(0x0a0a0a, 0.95));
+      var hair = new THREE.Mesh(geo('hair', function(){ return new THREE.SphereGeometry(0.235, 20, 14, 0, Math.PI*2, 0, Math.PI*0.40); }), mat(0x0a0a0a, 0.95));
       hair.position.set(-0.02, 1.58, 0); hair.scale.set(1,0.82,1); g.add(hair);
       // BIG back-of-head hair patch (black from behind too, never a shell):
       // from behind, a no-helmet head must read BLACK vs a bright helmet
@@ -2027,9 +2213,9 @@
         var pLeg = box(0.13, 0.44, 0.14, 0x263238, px - 0.06, 0.62, pzOff + az * 0.75, g, 0.8);
         pLeg.rotation.x = az > 0 ? 0.4 : -0.4; pLeg.rotation.z = 0.22;
       });
-      var pHead = new THREE.Mesh(new THREE.SphereGeometry(0.28, 20, 16), mat(0xe8b07a, 0.55));
+      var pHead = new THREE.Mesh(geo('passHead', function(){ return new THREE.SphereGeometry(0.28, 20, 16); }), mat(0xe8b07a, 0.55));
       pHead.position.set(px + 0.10, 1.54 + pyOff, pzOff); pHead.castShadow = true; g.add(pHead);
-      var pHair = new THREE.Mesh(new THREE.SphereGeometry(0.288, 20, 14, 0, Math.PI*2, 0, Math.PI*0.46), mat(0x0a0a0a, 0.95));
+      var pHair = new THREE.Mesh(geo('passHair', function(){ return new THREE.SphereGeometry(0.288, 20, 14, 0, Math.PI*2, 0, Math.PI*0.46); }), mat(0x0a0a0a, 0.95));
       pHair.position.copy(pHead.position); pHair.position.y += 0.02; g.add(pHair);
       box(0.32, 0.14, 0.46, 0x0a0a0a, px + 0.08, 1.68 + pyOff, pzOff, g, 0.9);
     }
@@ -2072,6 +2258,11 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_COARSE ? 1.3 : 1.75));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
+    // v43: on touch devices re-render the shadow map every 2nd frame —
+    // the sun follows Mama so it cannot be frozen, but a one-frame-old
+    // shadow is invisible and the shadow pass is a big slice of a cheap
+    // phone's frame (one of the "stops sometimes" causes)
+    if(IS_COARSE) renderer.shadowMap.autoUpdate = false;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     if(THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -2166,6 +2357,7 @@
       box(0.34, 0.05, 0.34, 0xffffff, 0, 0.30, 0, coneG, 0.5);
       box(0.5, 0.05, 0.5, 0xe85d1a, 0, 0.03, 0, coneG, 0.6);
       coneG.position.set(x, 0, z); scene3.add(coneG);
+      addCircleCollider(x, z, 0.30);
     }
     trafficCone(3.2, -5.4); trafficCone(3.2, 5.4); trafficCone(-3.4, -5.4); trafficCone(9.5, 0);
     // striped barrier arm
@@ -2174,6 +2366,8 @@
     var armBar = box(3.4, 0.14, 0.14, 0xffffff, 1.7, 0.95, 0, barrier, 0.5);
     for(var bs=0; bs<4; bs++) box(0.4, 0.15, 0.15, 0xd92d20, 0.5 + bs*0.8, 0.95, 0, barrier, 0.5);
     barrier.position.set(4.5, 0, -6.2); scene3.add(barrier);
+    addCircleCollider(4.5, -6.2, 0.28);
+    addBoxCollider(6.2, -6.2, 1.75, 0.22, 0); // striped arm
     // traffic lights at the mor: two corners, one shared cycle — the
     // cross-street bikes actually obey them (see crossTargetSpeed)
     function makeTrafficLight(x, z, rotY){
@@ -2194,6 +2388,7 @@
     }
     var morLamps = makeTrafficLight(-16.2, -6.4, 0).concat(makeTrafficLight(-28.1, 6.4, Math.PI))
       .concat(makeTrafficLight(57.8, -6.4, 0)).concat(makeTrafficLight(45.9, 6.4, Math.PI));
+    [[-16.2,-6.4],[-28.1,6.4],[57.8,-6.4],[45.9,6.4]].forEach(function(tp){ addCircleCollider(tp[0], tp[1], 0.32, null, true); });
     scene3.userData.trafficLight = { lamps:morLamps, t:0, phase:0 }; // 0=red, 1=green, 2=yellow
     // bus-stop shelter on the far footpath
     var shelter = new THREE.Group();
@@ -2205,10 +2400,12 @@
     box(3.0, 0.08, 0.5, 0x8d6e63, 0, 0.55, 0.1, shelter, 0.8);
     box(3.2, 0.9, 0.05, 0xbfe6f2, 0, 1.45, -0.45, shelter, 0.2);
     shelter.position.set(18, 0, -8.6); scene3.add(shelter);
+    addBoxCollider(18, -8.6, 1.75, 0.60, 0);
     // second shelter on the new east stretch (a clone — no new geometry cost)
     var shelter2 = shelter.clone();
     shelter2.position.set(66, 0, 8.6); shelter2.rotation.y = Math.PI;
     scene3.add(shelter2);
+    addBoxCollider(66, 8.6, 1.75, 0.60, 0);
     // ----- simple parked cars + a rickshaw: extra 3D life without heavy cost -----
     function parkedCar(x, z, color, rotY){
       var car = new THREE.Group();
@@ -2221,8 +2418,10 @@
       });
       box(0.08, 0.16, 0.5, 0xfff3b0, 1.46, 0.62, -0.35, car, 0.3);
       box(0.08, 0.16, 0.5, 0xfff3b0, 1.46, 0.62, 0.35, car, 0.3);
+      car.traverse(function(o){ if(o.isMesh) o.castShadow = true; });
       car.position.set(x, 0, z); car.rotation.y = rotY || 0;
       scene3.add(car);
+      addBoxCollider(x, z, 1.58, 0.80, rotY || 0); // parked car is solid
     }
     parkedCar(-34, -8.9, 0x175cd3, 0); parkedCar(30, 8.9, 0xe9c46a, Math.PI); parkedCar(-36, 10.5, 0xd92d20, Math.PI/2);
     parkedCar(-72, -8.9, 0x2a9d8f, 0); parkedCar(86, 8.9, 0x457b9d, Math.PI);
@@ -2243,8 +2442,10 @@
       var hood = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.9, 12, 1, false, 0, Math.PI), mat(0x2a9d8f, 0.7));
       hood.rotation.z = Math.PI/2; hood.rotation.y = Math.PI/2; hood.position.set(-0.45, 1.05, 0.25); hood.castShadow = true; r.add(hood);
       box(0.08, 0.5, 0.5, 0x171717, 0.85, 0.75, -0.05, r, 0.5); // handlebar stem area
+      r.traverse(function(o){ if(o.isMesh) o.castShadow = true; });
       r.position.set(x, 0, z); r.rotation.y = rotY || 0;
       scene3.add(r);
+      addBoxCollider(x, z, 0.98, 0.62, rotY || 0);
     }
     rickshaw(14, 8.8, -0.4); rickshaw(-40, 8.8, 0.3);
     rickshaw(-66, 8.8, 0.2); rickshaw(76, 8.8, -0.3);
@@ -2367,6 +2568,7 @@
     gateBeam.position.set(0, 4.6, 0); gate.add(gateBeam);
     shopBoards.push({ mesh:gateBeam, name:'জাতীয় স্টেডিয়াম', sub:'গুলিস্তান গেট', bg:'#7a1f12', fg:'#ffd93b', faceSouth:false });
     gate.position.set(98, 0, 12.2); scene3.add(gate);
+    addCircleCollider(92.8, 12.2, 0.78, null, true); addCircleCollider(103.2, 12.2, 0.78, null, true);
     // ঢাকা বিশ্ববিদ্যালয় গেট — pillars + signed beam across the 2nd cross street
     var gate2 = new THREE.Group();
     box(1.0, 4.6, 1.0, 0x457b9d, -5.6, 2.3, 0, gate2, 0.9);
@@ -2376,6 +2578,7 @@
     gate2Beam.position.set(0, 4.1, 0); gate2.add(gate2Beam);
     shopBoards.push({ mesh:gate2Beam, name:'ঢাকা বিশ্ববিদ্যালয়', sub:'শাহবাগ গেট', bg:'#175cd3', fg:'#ffffff', faceSouth:false });
     gate2.position.set(MOR2_X, 0, 14.5); scene3.add(gate2);
+    addCircleCollider(MOR2_X - 5.6, 14.5, 0.72, null, true); addCircleCollider(MOR2_X + 5.6, 14.5, 0.72, null, true);
     // ----- wall posters / hand-painted ad panels on the buildings -----
     function posterTexture(title, sub, bg, fg){
       var cv = document.createElement('canvas'); cv.width = 256; cv.height = 320;
@@ -2428,6 +2631,7 @@
     });
     fuchka.position.set(44, 0, 8.9); fuchka.rotation.y = -0.35;
     scene3.add(fuchka);
+    addBoxCollider(44, 8.9, 1.05, 0.70, -0.35);
     // ----- second tea stall with a bench (south footpath) -----
     var tea2 = new THREE.Group();
     box(2.2, 0.1, 1.1, 0x6d4c2f, 0, 0.95, 0, tea2, 0.8);
@@ -2447,6 +2651,7 @@
     box(1.9, 0.4, 0.07, 0x8d6e63, 0, 0.78, 1.24, tea2, 0.8);  // bench back
     tea2.position.set(-6, 0, 8.9); tea2.rotation.y = Math.PI;
     scene3.add(tea2);
+    addBoxCollider(-6, 8.65, 1.25, 1.0, 0); // stall + bench
     scene3.userData.teaStallPos = { x:-6, z:8.9 };
     if(document.fonts && document.fonts.ready){
       document.fonts.ready.then(function(){
@@ -2467,6 +2672,7 @@
     for(var mx=-104; mx<=104; mx+=16){
       var pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 7.5, 10), mat(0x9aa0a6, 0.9));
       pillar.position.set(mx, 3.75, -14.5); pillar.castShadow = true; scene3.add(pillar);
+      addCircleCollider(mx, -14.5, 0.66, null, true); // metro pillar is solid
       box(2.6, 0.5, 1.6, 0x8a9199, mx, 7.6, -14.5, scene3, 0.9);
     }
     box(216, 0.7, 2.2, 0x8a9199, 0, 8.15, -14.5, scene3, 0.9).castShadow = false;
@@ -2486,6 +2692,7 @@
     umb.position.set(0, 2.5, 0); umb.castShadow = true; cart.add(umb);
     cart.position.set(-14.5, 0, 8.9); cart.rotation.y = 0.5;
     scene3.add(cart);
+    addBoxCollider(-14.5, 8.9, 0.95, 0.58, 0.5);
     // pothole patches + scattered paper on the asphalt (worn Dhaka road feel)
     [[-10,1.8],[12,-1.6],[26,2.2],[-34,-2.0],[44,1.4],[-62,1.8],[68,-1.8],[88,2.0],[-88,-1.4],[104,1.6]].forEach(function(ph){
       var hole = new THREE.Mesh(new THREE.CircleGeometry(0.55 + Math.random()*0.3, 12), mat(0x1c1f22, 1));
@@ -2504,6 +2711,7 @@
         if(Math.abs(treeX - MOR_X) < 7.5 || Math.abs(treeX - MOR2_X) < 7.5) return; // keep both mor crossings clear
         t.position.set(treeX, 0, tz);
         scene3.add(t);
+        addCircleCollider(treeX, tz, 0.34, null, true);
       });
     }
     // ----- street lights -----
@@ -2512,6 +2720,7 @@
         if(Math.abs(lx - MOR_X) < 7.5 || Math.abs(lx - MOR2_X) < 7.5) return; // no lamp post standing in a mor
         var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.4, 6), mat(0x3a3f44, 0.5, 0.6));
         pole.position.set(lx, 1.7, lz); pole.castShadow = true; scene3.add(pole);
+        addCircleCollider(lx, lz, 0.26, null, true);
         var lampM = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8),
           new THREE.MeshStandardMaterial({ color:0xfff3b0, emissive:0xffdf6b, emissiveIntensity:0.7 }));
         lampM.position.set(lx, 3.45, lz); scene3.add(lampM);
@@ -2546,10 +2755,12 @@
     box(2.6, 0.28, 0.13, 0xffffff, 0, 4.35, 0.02, bb, 0.5);
     bb.position.set(-46, 0, -10.8);
     scene3.add(bb);
+    addCircleCollider(-47.9, -10.8, 0.26, null, true); addCircleCollider(-44.1, -10.8, 0.26, null, true);
     // second billboard on the new east stretch (clone — no new geometry)
     var bb2 = bb.clone();
     bb2.position.set(76, 0, -10.8);
     scene3.add(bb2);
+    addCircleCollider(74.1, -10.8, 0.26, null, true); addCircleCollider(77.9, -10.8, 0.26, null, true);
     // ----- a city bus that rolls through the far lane now and then -----
     var bus = new THREE.Group();
     box(6.4, 2.0, 1.7, 0x2a9d8f, 0, 1.55, 0, bus, 0.45);
@@ -2581,6 +2792,7 @@
     });
     sign.position.set(0, 0, -6.9);
     scene3.add(sign);
+    addBoxCollider(0, -6.9, 2.75, 0.38, 0, null, true); // check-post board + posts
     drawSign(PLACES[0].name);
     if(document.fonts && document.fonts.ready){
       document.fonts.ready.then(function(){ drawSign(PLACES[placeIndex].name); });
@@ -2605,10 +2817,11 @@
     // 0 — FARMGATE: footbridges over the road + green bus-stop shelters
     var gFarm = new THREE.Group();
     [-40, 65].forEach(function(bx){
-      box(1.8, 0.35, 24, 0x8a9199, bx, 4.4, 0, gFarm, 0.9);          // deck
+      box(1.8, 0.35, 24, 0x8a9199, bx, 4.4, 0, gFarm, 0.9).castShadow = true; // deck
       box(1.8, 0.12, 24, 0x175cd3, bx, 4.62, 0, gFarm, 0.7);        // blue stripe
-      box(0.7, 4.4, 0.7, 0x8a9199, bx, 2.2, -11.6, gFarm, 0.9);     // pillars
-      box(0.7, 4.4, 0.7, 0x8a9199, bx, 2.2, 11.6, gFarm, 0.9);
+      box(0.7, 4.4, 0.7, 0x8a9199, bx, 2.2, -11.6, gFarm, 0.9).castShadow = true; // pillars
+      box(0.7, 4.4, 0.7, 0x8a9199, bx, 2.2, 11.6, gFarm, 0.9).castShadow = true;
+      addCircleCollider(bx, -11.6, 0.58, 0, true); addCircleCollider(bx, 11.6, 0.58, 0, true);
       box(1.8, 0.5, 0.08, 0x9aa0a6, bx, 4.85, -0.85, gFarm, 0.9);   // railings
       box(1.8, 0.5, 0.08, 0x9aa0a6, bx, 4.85, 0.85, gFarm, 0.9);
     });
@@ -2619,6 +2832,7 @@
       box(0.09, 2.3, 0.09, 0x3a3f44, 1.4, 1.15, 0.6, sh, 0.5);
       box(2.6, 0.09, 0.4, 0x8d6e63, 0, 0.48, 0.4, sh, 0.8);          // bench
       sh.position.set(sp[0], 0, sp[1]); gFarm.add(sh);
+      addBoxCollider(sp[0], sp[1], 1.65, 0.62, 0, 0);
     });
     placeGroups.push(gFarm);
     // 1 — BIJOY SARANI: tall flag poles (Bangladesh flag) + roundabout planters
@@ -2631,6 +2845,7 @@
       disc.position.set(fp[0] + 0.6, 4.15, fp[1] + (fp[1] < 0 ? 0.03 : -0.03));
       if(fp[1] > 0) disc.rotation.y = Math.PI;
       gBijoy.add(disc);
+      addCircleCollider(fp[0], fp[1], 0.26, 1, true);
     });
     [[-70,-8.9],[68,8.9]].forEach(function(pp){
       var pl = new THREE.Group();
@@ -2641,6 +2856,7 @@
       flowerBlob(0.4, 1.45, 0.3, 0xe75480, pl);
       flowerBlob(-0.5, 1.4, -0.2, 0xffc61a, pl);
       pl.position.set(pp[0], 0, pp[1]); gBijoy.add(pl);
+      addCircleCollider(pp[0], pp[1], 1.78, 1);
     });
     placeGroups.push(gBijoy);
     // 2 — SHAHBAGH: flower stalls with colourful flower blobs + buckets
@@ -2657,6 +2873,7 @@
       flowerBlob(0, 0.98, 0.1, flowerCols[(fi + 2) % 5], st);
       flowerBlob(0.7, 0.95, -0.05, flowerCols[(fi + 4) % 5], st);
       st.position.set(fs[0], 0, fs[1]); gShah.add(st);
+      addBoxCollider(fs[0], fs[1], 1.38, 0.68, 0, 2);
     });
     [[-68,8.9],[-35,-8.9],[38,8.9],[95,-8.9],[17,-8.9]].forEach(function(bk, bi){ // last bucket near spawn
       var bu = new THREE.Group();
@@ -2665,6 +2882,7 @@
       flowerBlob(-0.12, 0.85, 0.05, flowerCols[bi % 5], bu);
       flowerBlob(0.14, 0.88, -0.08, flowerCols[(bi + 2) % 5], bu);
       bu.position.set(bk[0], 0, bk[1]); gShah.add(bu);
+      addCircleCollider(bk[0], bk[1], 0.56, 2);
     });
     placeGroups.push(gShah);
     // 3 — GULISTAN: market stalls with awnings + crates + a footpath crowd
@@ -2679,6 +2897,7 @@
       box(0.5, 0.4, 0.5, 0xc9a227, -0.6, 1.1, 0, mk, 0.8);            // crates
       box(0.45, 0.35, 0.45, 0x8d6e63, 0.55, 1.08, 0.1, mk, 0.8);
       mk.position.set(ms[0], 0, ms[1]); gGul.add(mk);
+      addBoxCollider(ms[0], ms[1], 1.38, 0.68, 0, 3);
     });
     [[-95,8.9],[-62,-8.9],[-8,8.9],[8,-8.9],[33,8.9],[70,-8.9],[92,8.9],[104,-8.9],[-6,-8.9],[16,-8.9]].forEach(function(cp, ci){ // last two near spawn
       var fig = new THREE.Group();
@@ -2689,6 +2908,7 @@
       fig.position.set(cp[0], 0, cp[1]);
       fig.rotation.y = cp[1] < 0 ? 0 : Math.PI;
       gGul.add(fig);
+      addCircleCollider(cp[0], cp[1], 0.34, 3);
     });
     placeGroups.push(gGul);
     placeGroups.forEach(function(pg, pgi){
@@ -2747,15 +2967,19 @@
     el.textContent = text;
     if(color) el.style.color = color;
     labelsEl.appendChild(el);
-    labels.push({ el:el, obj:(objOrPos && objOrPos.isObject3D) ? objOrPos : null,
+    // v43: measure ONCE here — reading offsetWidth/Height for every
+    // label every frame forced layout and stuttered on cheap phones
+    var lw0 = el.offsetWidth || 120, lh0 = el.offsetHeight || 64;
+    labels.push({ el:el, lw:lw0, lh:lh0, obj:(objOrPos && objOrPos.isObject3D) ? objOrPos : null,
                   pos:(objOrPos && objOrPos.isVector3) ? objOrPos.clone() : null,
                   yOff:yOff, until:performance.now() + dur, born:performance.now(), isFloat:!!isFloat });
   }
   var _v = null;
+  var _placedSpeech = [];
   function updateLabels(now){
     if(!_v && typeof THREE !== 'undefined') _v = new THREE.Vector3();
     if(!_v) return;
-    var placedSpeech = []; // speech bubbles placed this frame, for stacking
+    var placedSpeech = _placedSpeech; placedSpeech.length = 0; // reused, no per-frame alloc
     var w = glWrap.clientWidth, h = glWrap.clientHeight;
     for(var i=labels.length-1; i>=0; i--){
       var L = labels[i];
@@ -2771,8 +2995,8 @@
       // sit at least one full label height below the top and half a label
       // width inside each side — fixed 64px/72px guesses still cut wide
       // 3-line speech bubbles. Use the element's own size instead.
-      var lh = L.el.offsetHeight || 64;
-      var lw = L.el.offsetWidth || 120;
+      var lh = L.lh || 64;
+      var lw = L.lw || 120;
       var lx = (_v.x*0.5+0.5)*w, ly = (-_v.y*0.5+0.5)*h;
       lx = Math.max(lw/2 + 6, Math.min(w - lw/2 - 6, lx));
       ly = Math.max(lh + 10, Math.min(h-8, ly));
@@ -3530,22 +3754,18 @@
           if(isWalkable(sgPos.x, sgPos.z + stepZ)) sgPos.z += stepZ;
           patrolMeters += Math.abs(sgSpeed) * dt * 1.6;
         }
-        // check-post signboard at (0, -6.9) is solid: Mama walks straight
-        // into it from spawn, so push him back out instead of letting the
-        // camera clip through the board (box: |x|<3.4, z -8.6..-5.2)
-        if(Math.abs(sgPos.x) < 3.4 && sgPos.z < -5.2 && sgPos.z > -8.6){
-          sgPos.z = (sgPos.z > -6.9) ? -5.2 : -8.6;
+        // v43: solid props — pillars, parked cars, carts, stalls, poles,
+        // signboard, moving bikes and the bus all block Mama now; he
+        // slides along the edge and must go round (player review).
+        var hitN = resolveColliders();
+        if(hitN && Math.abs(sgSpeed) > 0.05){
+          // running head-on into something: kill most of the speed so he
+          // stops against it instead of jittering/running on the spot;
+          // a glancing hit keeps the slide along the edge
+          var mvx = Math.sin(sgAngle) * (sgSpeed > 0 ? 1 : -1);
+          var mvz = Math.cos(sgAngle) * (sgSpeed > 0 ? 1 : -1);
+          if(mvx*hitN.x + mvz*hitN.z < -0.72) sgSpeed *= 0.22;
         }
-        // the two mor traffic-light poles are solid too (small push-out)
-        [[-16.2,-6.4],[-28.1,6.4],[57.8,-6.4],[45.9,6.4]].forEach(function(ob){
-          var odx = sgPos.x - ob[0], odz = sgPos.z - ob[1];
-          var od2 = odx*odx + odz*odz;
-          if(od2 < 0.2 && od2 > 0.0001){
-            var od = Math.sqrt(od2);
-            sgPos.x = ob[0] + odx/od * 0.45;
-            sgPos.z = ob[1] + odz/od * 0.45;
-          }
-        });
         sergeant.position.copy(sgPos);
         sergeant.rotation.y = sgAngle;
         // lean into the turn, settling back upright — sells the smooth turn
@@ -3566,9 +3786,9 @@
         sgParts.armR.rotation.x = swing * 0.8 - armRaise * 2.1;
         sergeant.position.y = bob;
         // ----- bikes -----
-        var snapshot = bikes.slice();
-        for(var i=0;i<snapshot.length;i++){
-          var b = snapshot[i];
+        for(var i=bikes.length-1;i>=0;i--){
+          var b = bikes[i];
+          if(!b) continue;
           if(b.farCooldown > 0) b.farCooldown -= dt;
           try{ var _md = distToSergeant(b); if(_md < b.minDist) b.minDist = _md; }catch(e){}
           if(b.fadeOut){
@@ -3627,6 +3847,8 @@
             removeBike(b);
           }
         }
+        resolveColliders();
+        sergeant.position.x = sgPos.x; sergeant.position.z = sgPos.z;
         // whistle button readiness glow — ANY bike in range lights it up;
         // whether it SHOULD be blown is the player's judgement call
         var nearBike = false;
@@ -3726,10 +3948,10 @@
       camBoundZ += (boundTarget - camBoundZ) * (1 - Math.exp(-2.5 * dt));
       camSmooth.x = Math.max(-108, Math.min(108, camSmooth.x));
       camSmooth.z = Math.max(-camBoundZ, Math.min(camBoundZ, camSmooth.z));
-      // never clip through the check-post signboard: slide out of its box
-      if(Math.abs(camSmooth.x) < 3.6 && camSmooth.z > -9.2 && camSmooth.z < -4.6){
-        camSmooth.z = (camSmooth.z > -6.9) ? -4.6 : -9.2;
-      }
+      // never clip through tall props (signboard, pillars, poles): the
+      // camera slides round them like Mama does; it still flies over
+      // cars/carts/stalls, which are below its height
+      resolveCameraColliders();
       camera.position.copy(camSmooth);
       // smoothed look target too — aiming at Mama's raw position jitters
       // on every step he takes
@@ -3764,7 +3986,8 @@
           var rcomp = ndx * (-Math.cos(camYaw)) + ndz * Math.sin(camYaw);
           var deg = Math.atan2(rcomp, fcomp) * 180 / Math.PI;
           navArrowSvg.style.transform = 'rotate(' + deg.toFixed(1) + 'deg)';
-          navArrowText.textContent = 'কাছের বাইক • ' + bn(Math.max(1, Math.round(nvD * 1.6))) + ' মি';
+          var navM = Math.max(1, Math.round(nvD * 1.6));
+          if(navM !== lastNavM){ lastNavM = navM; navArrowText.textContent = 'কাছের বাইক • ' + bn(navM) + ' মি'; }
         } else {
           navArrow.classList.remove('show');
         }
@@ -3817,6 +4040,10 @@
           nearWhistleBike = null; nwCurX = null; nwCurY = null;
           btnNearWhistle.classList.remove('show');
         }
+      }
+      if(renderer.shadowMap.autoUpdate === false){
+        shadowTick = !shadowTick;
+        renderer.shadowMap.needsUpdate = shadowTick;
       }
       renderer.render(scene3, camera);
       updateLabels(now);
@@ -3887,6 +4114,7 @@
     if(hintTimer) clearTimeout(hintTimer);
     hintTimer = setTimeout(compactHint, 15000);
     startLoop();
+    preloadVoices();
     playVoiceSlot('duty_start');
     spawnOpeningBikes();
   }
@@ -4261,6 +4489,15 @@
       else { sgPos.x=best.group.position.x - best.dir*1.5; sgPos.z=best.group.position.z; }
       return true;
     },
+    nearLegal: function(){
+      var best=null, bd=1e9;
+      for(var i=0;i<bikes.length;i++){ var b=bikes[i]; if(b.stopped) continue; if(!b.hasHelmet || b.riders>=3) continue;
+        var d=distToSergeant(b); if(d<bd){ bd=d; best=b; } }
+      if(!best || !sgPos) return false;
+      if(best.axis==='ns'){ sgPos.x=best.group.position.x; sgPos.z=best.group.position.z - best.dir*1.5; }
+      else { sgPos.x=best.group.position.x - best.dir*1.5; sgPos.z=best.group.position.z; }
+      return true;
+    },
     whistle: function(){ whistleCatch(); },
     controlMode: function(){ return controlMode; },
     setControl: function(m){ setControlMode(m); },
@@ -4268,7 +4505,19 @@
     joy: function(){ return { turn: joyTurn, thrust: joyThrust }; },
     sgPos: function(){ return sgPos ? { x: sgPos.x, z: sgPos.z, angle: sgAngle } : null; },
     placeBanner: function(){ return placeBannerName ? placeBannerName.textContent : ''; },
-    skyHex: function(){ return scene3 && scene3.background ? '#'+scene3.background.getHexString() : ''; }
+    skyHex: function(){ return scene3 && scene3.background ? '#'+scene3.background.getHexString() : ''; },
+    teleport: function(x, z, angle){ if(sgPos){ sgPos.x = x; sgPos.z = z; } if(angle != null){ sgAngle = angle; camYaw = angle; } },
+    bikeList: function(){ return bikes.map(function(b){ return { x:b.group.position.x, z:b.group.position.z, dir:b.dir, axis:b.axis, stopped:b.stopped, riders:b.riders, helmet:b.hasHelmet }; }); },
+    colliders: function(){ return { statik: colliders.length, place: placeColliders.map(function(l){ return l.length; }) }; },
+    perf: function(){
+      var meshes = 0, geos = {}, mats = {};
+      if(scene3) scene3.traverse(function(o){ if(o.isMesh){ meshes++;
+        if(o.geometry) geos[o.geometry.uuid] = 1;
+        var mm = o.material; if(mm){ if(Array.isArray(mm)) mm.forEach(function(x){ mats[x.uuid]=1; }); else mats[mm.uuid]=1; } } });
+      return { meshes: meshes, uniqueGeometries: Object.keys(geos).length, uniqueMaterials: Object.keys(mats).length,
+        drawCalls: renderer && renderer.info ? renderer.info.render.calls : null,
+        triangles: renderer && renderer.info ? renderer.info.render.triangles : null };
+    }
   };
 })();
 </script>
