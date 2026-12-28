@@ -245,6 +245,10 @@
     background:#bfe6f2; outline:none;
   }
   .gl-wrap canvas{display:block; width:100%; height:100%}
+  /* v44 colour grading: subtle CSS vignette over the 3D view only
+     (below labels/HUD, pointer-events none — zero GPU post cost) */
+  .gl-wrap::after{content:""; position:absolute; inset:0; z-index:5; pointer-events:none;
+    background:radial-gradient(ellipse at center, transparent 62%, rgba(10,24,18,.20) 100%)}
   .labels{position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:12}
   .tag3d{
     position:absolute; left:0; top:0; transform:translate(-50%,-100%);
@@ -805,7 +809,7 @@
       <div class="sun"></div>
       <span class="badge">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>
-        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৪৩
+        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৪৪
       </span>
       <div class="buildings" aria-hidden="true">
         <div class="bld" style="height:62px;background:#e2725b"></div>
@@ -1196,11 +1200,19 @@
   }
 
   // ---------- Places / state ----------
+  // v44 colour grading: each place has its own grade — sky/fog tint,
+  // sun + hemisphere light colour balance and ACES exposure. Farmgate
+  // neutral daylight, Bijoy Sarani fresh green, Shahbagh warm pink,
+  // Gulistan golden. Kept gentle so helmet colours stay unmistakable.
   var PLACES = [
-    { name:"ফার্মগেট",     need:0,  speedBonus:0,   sky:0xbfe6f2 },
-    { name:"বিজয় সরণি",   need:5,  speedBonus:1.6, sky:0xd9efd9 },
-    { name:"শাহবাগ",       need:10, speedBonus:3.2, sky:0xf6dfe8 },
-    { name:"গুলিস্তান",    need:15, speedBonus:5.0, sky:0xf7e3c2 }
+    { name:"ফার্মগেট",     need:0,  speedBonus:0,   sky:0xbfe6f2,
+      sun:0xfff2d8, sunI:1.60, hemiSky:0xeaf6ff, hemiGround:0x5c6650, hemiI:0.95, exposure:1.08 },
+    { name:"বিজয় সরণি",   need:5,  speedBonus:1.6, sky:0xd9efd9,
+      sun:0xf4ffd8, sunI:1.65, hemiSky:0xe6ffe9, hemiGround:0x4f6b45, hemiI:1.00, exposure:1.10 },
+    { name:"শাহবাগ",       need:10, speedBonus:3.2, sky:0xf6dfe8,
+      sun:0xffe3ec, sunI:1.55, hemiSky:0xfff0f4, hemiGround:0x6b5560, hemiI:0.98, exposure:1.07 },
+    { name:"গুলিস্তান",    need:15, speedBonus:5.0, sky:0xf7e3c2,
+      sun:0xffdf9e, sunI:1.70, hemiSky:0xfff3d6, hemiGround:0x6b5a3a, hemiI:0.95, exposure:1.12 }
   ];
   var CATCH_RANGE = 4.6;      // world units — sergeant must be this close
   var WORLD_X = 92;           // v24 BIGGER MAP: roam bounds stretched ~60% — Karwan Bazar to Bongobazar
@@ -1904,8 +1916,13 @@
     // and the sky tint changes with the place, so the world really changes
     // at 5 / 10 / 15 catches — not just the signboard.
     if(scene3){
-      var sky = PLACES[placeIndex].sky;
-      if(sky != null){ scene3.background.set(sky); if(scene3.fog) scene3.fog.color.set(sky); }
+      var grade = PLACES[placeIndex];
+      if(grade.sky != null){ scene3.background.set(grade.sky); if(scene3.fog) scene3.fog.color.set(grade.sky); }
+      // v44: apply this place's colour grade (lights + exposure)
+      var gSun = scene3.userData.sun, gHemi = scene3.userData.hemi;
+      if(gSun && grade.sun != null){ gSun.color.set(grade.sun); gSun.intensity = grade.sunI; }
+      if(gHemi && grade.hemiSky != null){ gHemi.color.set(grade.hemiSky); gHemi.groundColor.set(grade.hemiGround); gHemi.intensity = grade.hemiI; }
+      if(renderer && grade.exposure != null) renderer.toneMappingExposure = grade.exposure;
       var pgs = scene3.userData.placeGroups;
       if(pgs){ for(var pi=0; pi<pgs.length; pi++){ if(pgs[pi]) pgs[pi].visible = (pi === placeIndex); } }
     }
@@ -1979,6 +1996,147 @@
     (parent||scene3).add(m);
     return m;
   }
+  // ----- v44 PROCEDURAL INSTANCING + PBR + EMISSIVE GLOW -----
+  // Repeated static props (road markings, metro pillars, trees, street
+  // lights, cones, flags, flowers, crates, crowd) are drawn as ONE
+  // THREE.InstancedMesh per part instead of dozens of meshes. Instance
+  // transforms are generated procedurally (seeded, so the street looks
+  // the same every load, with small scale/rotation variation on trees).
+  // Colliders are data-driven and untouched. Place-group instanced
+  // meshes live inside their group, so show/hide still works.
+  var _seed = 1234567;
+  function srand(){ _seed = (_seed * 1103515245 + 12345) & 0x7fffffff; return _seed / 0x7fffffff; }
+  function instanced(geoI, matI, list, parent, cast, receive){
+    if(!list.length) return null;
+    var im = new THREE.InstancedMesh(geoI, matI, list.length);
+    var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(),
+        v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
+    var hasColor = false;
+    for(var i=0;i<list.length;i++){
+      var t = list[i];
+      e.set(t.rx||0, t.ry||0, t.rz||0); q.setFromEuler(e);
+      v.set(t.x||0, t.y||0, t.z||0);
+      sc.set(t.sx==null?1:t.sx, t.sy==null?1:t.sy, t.sz==null?1:t.sz);
+      m4.compose(v, q, sc); im.setMatrixAt(i, m4);
+      if(t.color != null){ im.setColorAt(i, col.setHex(t.color)); hasColor = true; }
+    }
+    im.instanceMatrix.needsUpdate = true;
+    if(hasColor && im.instanceColor) im.instanceColor.needsUpdate = true;
+    im.castShadow = !!cast; im.receiveShadow = receive !== false;
+    if(im.computeBoundingSphere) im.computeBoundingSphere(); // cull as one set
+    (parent||scene3).add(im);
+    return im;
+  }
+  // Procedural PBR maps, generated on canvas at build time — no
+  // downloaded textures, no licence questions, 256px and shared.
+  // Each kind gets albedo + roughness + a normal map derived from the
+  // same height noise, so light/shadow read as real surface detail.
+  var _pbrCache = {};
+  function pbrMaps(kind){
+    if(_pbrCache[kind]) return _pbrCache[kind];
+    var S = 256, seed = kind.length * 977 + 31;
+    function rnd(){ seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+    // v44 procedural noise: seeded tileable value-noise fBm (octaves of
+    // smooth-interpolated random lattices) — asphalt grain, concrete
+    // stains, wall variation and grass patches all come from this.
+    // Seeded per kind, so the street looks identical on every load.
+    var hgt = new Float32Array(S*S);
+    [4,8,16,32,64].forEach(function(cells, oct){
+      var amp = Math.pow(0.55, oct), lat = [];
+      for(var li=0; li<cells*cells; li++) lat.push(rnd());
+      for(var y=0;y<S;y++) for(var x=0;x<S;x++){
+        var gx = x/S*cells, gy = y/S*cells;
+        var x0 = Math.floor(gx), y0 = Math.floor(gy);
+        var fx = gx-x0, fy = gy-y0;
+        fx = fx*fx*(3-2*fx); fy = fy*fy*(3-2*fy);
+        var x1 = (x0+1)%cells, y1 = (y0+1)%cells; x0 %= cells; y0 %= cells;
+        var top = lat[y0*cells+x0]*(1-fx) + lat[y0*cells+x1]*fx;
+        var bot = lat[y1*cells+x0]*(1-fx) + lat[y1*cells+x1]*fx;
+        hgt[y*S+x] += (top*(1-fy) + bot*fy) * amp;
+      }
+    });
+    var hMax = 0; for(var hi=0;hi<S*S;hi++) if(hgt[hi]>hMax) hMax = hgt[hi];
+    for(var hj=0;hj<S*S;hj++) hgt[hj] /= (hMax || 1);
+    function heightAt(x,y){
+      var h = hgt[y*S+x];
+      if(kind==='footpath'){ // paving slab grid grooves
+        if(x % 64 < 3 || y % 64 < 3) h -= 0.55;
+      } else if(kind==='canopy'){ // fabric stripes
+        h += Math.sin(x / S * Math.PI * 8) * 0.22;
+      } else if(kind==='asphalt'){
+        if(rnd() < 0.012) h += 0.5; // aggregate stones
+      }
+      return h;
+    }
+    var alb = document.createElement('canvas'); alb.width = alb.height = S;
+    var rgh = document.createElement('canvas'); rgh.width = rgh.height = S;
+    var nrm = document.createElement('canvas'); nrm.width = nrm.height = S;
+    var ga = alb.getContext('2d'), gr = rgh.getContext('2d'), gn = nrm.getContext('2d');
+    var ia = ga.createImageData(S,S), ir = gr.createImageData(S,S), inn = gn.createImageData(S,S);
+    var base = { asphalt:[43,47,51], concrete:[154,160,166], footpath:[185,179,164], wall:[255,255,255], canopy:[255,255,255], grass:[143,174,124] }[kind] || [200,200,200];
+    var strength = kind==='asphalt' ? 2.4 : 1.6;
+    for(var yy=0;yy<S;yy++) for(var xx=0;xx<S;xx++){
+      var idx = (yy*S+xx)*4, h = heightAt(xx,yy);
+      var tone = 0.82 + h * 0.36;
+      ia.data[idx] = Math.min(255, base[0]*tone); ia.data[idx+1] = Math.min(255, base[1]*tone);
+      ia.data[idx+2] = Math.min(255, base[2]*tone); ia.data[idx+3] = 255;
+      var rv = kind==='asphalt' ? 225 - h*40 : 205 - h*55;
+      ir.data[idx] = ir.data[idx+1] = ir.data[idx+2] = rv; ir.data[idx+3] = 255;
+      var dx = (heightAt((xx+1)%S,yy) - heightAt((xx+S-1)%S,yy)) * strength;
+      var dy = (heightAt(xx,(yy+1)%S) - heightAt(xx,(yy+S-1)%S)) * strength;
+      var inv = 1 / Math.sqrt(dx*dx + dy*dy + 1);
+      inn.data[idx] = (-dx*inv*0.5+0.5)*255; inn.data[idx+1] = (-dy*inv*0.5+0.5)*255;
+      inn.data[idx+2] = (inv*0.5+0.5)*255; inn.data[idx+3] = 255;
+    }
+    ga.putImageData(ia,0,0); gr.putImageData(ir,0,0); gn.putImageData(inn,0,0);
+    function tex(cv, srgb){
+      var t = new THREE.CanvasTexture(cv);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      if(srgb && THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 4;
+      return t;
+    }
+    var maps = { map:tex(alb,true), roughnessMap:tex(rgh,false), normalMap:tex(nrm,false) };
+    _pbrCache[kind] = maps;
+    return maps;
+  }
+  var _pbrMatCache = {};
+  function pbrMat(kind, rough, rx, ry, tint){
+    var key = kind+'|'+rough+'|'+rx+'|'+ry+'|'+(tint||0);
+    if(_pbrMatCache[key]) return _pbrMatCache[key];
+    var maps = pbrMaps(kind);
+    function repTex(t){ var c = t.clone(); c.repeat.set(rx||1, ry||1); c.needsUpdate = true; return c; }
+    var m = new THREE.MeshStandardMaterial({
+      map: repTex(maps.map), roughnessMap: repTex(maps.roughnessMap),
+      normalMap: repTex(maps.normalMap), normalScale: new THREE.Vector2(0.7,0.7),
+      roughness: rough==null?0.95:rough, metalness: 0,
+      color: tint==null?0xffffff:tint });
+    _pbrMatCache[key] = m;
+    return m;
+  }
+  // Fake emissive bloom: additive radial-gradient glow sprites. True
+  // UnrealBloomPass post-processing would cost several full-screen
+  // passes on cheap phones; a halo sprite reads as bloom in daylight
+  // at near-zero cost. Kept subtle so Bangla boards stay crisp.
+  var _glowTex = null;
+  function glowSprite(color, scale, opacity){
+    if(!_glowTex){
+      var cv = document.createElement('canvas'); cv.width = cv.height = 128;
+      var g = cv.getContext('2d');
+      var grad = g.createRadialGradient(64,64,2,64,64,64);
+      grad.addColorStop(0,'rgba(255,255,255,1)');
+      grad.addColorStop(0.35,'rgba(255,255,255,0.45)');
+      grad.addColorStop(1,'rgba(255,255,255,0)');
+      g.fillStyle = grad; g.fillRect(0,0,128,128);
+      _glowTex = new THREE.CanvasTexture(cv);
+    }
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map:_glowTex, color:color, transparent:true, opacity:opacity==null?0.4:opacity,
+      blending:THREE.AdditiveBlending, depthWrite:false }));
+    sp.scale.set(scale, scale, 1);
+    return sp;
+  }
+
   function buildingTexture(base, lit){
     var c = document.createElement('canvas'); c.width = 128; c.height = 256;
     var g = c.getContext('2d');
@@ -2137,6 +2295,8 @@
     var lamp = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10),
       new THREE.MeshStandardMaterial({ color:0xfff3b0, emissive:0xffdf6b, emissiveIntensity:0.55, roughness:0.3 }));
     lamp.position.set(0.94, 0.80, 0); g.add(lamp);
+    var lampGlow = glowSprite(0xffdf6b, 0.55, 0.35); // v44 headlight bloom
+    lampGlow.position.set(0.98, 0.80, 0); g.add(lampGlow);
     box(0.06, 0.09, 0.16, 0xd92d20, riders>=3 ? -1.88 : (riders>=2 ? -1.20 : -0.80), 0.72, 0, g, 0.4);       // tail light
     box(0.03, 0.18, 0.30, 0xffffff, riders>=3 ? -1.92 : (riders>=2 ? -1.24 : -0.84), 0.48, 0, g, 0.5);       // number plate
     // rider (shirt colour varies bike to bike) — leaning forward, arms to bars, legs bent
@@ -2263,8 +2423,10 @@
     // shadow is invisible and the shadow pass is a big slice of a cheap
     // phone's frame (one of the "stops sometimes" causes)
     if(IS_COARSE) renderer.shadowMap.autoUpdate = false;
+    // v44 colour grading base: ACES filmic + sRGB output; per-place
+    // exposure/light balance is applied in applyPlace()
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.08;
     if(THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
     else if(THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
     glWrap.insertBefore(renderer.domElement, glWrap.firstChild);
@@ -2277,6 +2439,7 @@
 
     var hemi = new THREE.HemisphereLight(0xeaf6ff, 0x5c6650, 0.95);
     scene3.add(hemi);
+    scene3.userData.hemi = hemi;
     var sun = new THREE.DirectionalLight(0xfff2d8, 1.6);
     sun.position.set(18, 30, 12);
     sun.castShadow = true;
@@ -2293,73 +2456,72 @@
     scene3.add(fill);
 
     // ----- ground base (grass verges far out) -----
-    var ground = new THREE.Mesh(new THREE.PlaneGeometry(340, 190), mat(0x8fae7c, 1));
+    var ground = new THREE.Mesh(new THREE.PlaneGeometry(340, 190), pbrMat('grass', 1, 42, 24)); // v44 noise grass
     ground.rotation.x = -Math.PI/2; ground.position.y = -0.03; ground.receiveShadow = true;
     scene3.add(ground);
     // sidewalks (split at BOTH mors so the cross streets run clean through)
     [-7.7, 7.7].forEach(function(pz){
-      box(86.5, 0.12, 3.4, 0xb9b3a4, -71.75, 0.06, pz, scene3, 1).castShadow = false;
-      box(61, 0.12, 3.4, 0xb9b3a4, 15, 0.06, pz, scene3, 1).castShadow = false;
-      box(56.5, 0.12, 3.4, 0xb9b3a4, 86.75, 0.06, pz, scene3, 1).castShadow = false;
+      box(86.5, 0.12, 3.4, 0xb9b3a4, -71.75, 0.06, pz, scene3, 1).material = pbrMat('footpath', 1, 40, 2);
+      box(61, 0.12, 3.4, 0xb9b3a4, 15, 0.06, pz, scene3, 1).material = pbrMat('footpath', 1, 28, 2);
+      box(56.5, 0.12, 3.4, 0xb9b3a4, 86.75, 0.06, pz, scene3, 1).material = pbrMat('footpath', 1, 26, 2);
     });
     // road — v24: stretched from 150 to 230 long
     var road = box(230, 0.06, 12, 0x2b2f33, 0, 0.03, 0, scene3, 0.95);
     road.castShadow = false;
-    // centre yellow line + lane dashes
-    box(230, 0.02, 0.16, 0xffc61a, 0, 0.075, 0, scene3, 0.8).castShadow = false;
+    road.material = pbrMat('asphalt', 0.96, 70, 4); // v44 PBR asphalt
+    // v44: ALL road paint (centre line, dashes, zebras, stop lines) is
+    // one InstancedMesh of a unit box, scaled/coloured per instance.
+    var markings = [{ x:0, y:0.075, z:0, sx:230, sy:0.02, sz:0.16, color:0xffc61a }];
     for(var dx=-112; dx<=112; dx+=6){
-      box(2.6, 0.02, 0.14, 0xf2f2f2, dx, 0.075, -3, scene3, 0.8).castShadow = false;
-      box(2.6, 0.02, 0.14, 0xf2f2f2, dx, 0.075,  3, scene3, 0.8).castShadow = false;
+      markings.push({ x:dx, y:0.075, z:-3, sx:2.6, sy:0.02, sz:0.14, color:0xf2f2f2 });
+      markings.push({ x:dx, y:0.075, z: 3, sx:2.6, sy:0.02, sz:0.14, color:0xf2f2f2 });
     }
-    // zebra crossing near centre
     for(var zx=-1.6; zx<=1.6; zx+=0.8){
-      box(0.45, 0.02, 10.6, 0xe8e8e8, zx + 6, 0.075, 0, scene3, 0.8).castShadow = false;
+      markings.push({ x:zx + 6, y:0.075, z:0, sx:0.45, sy:0.02, sz:10.6, color:0xe8e8e8 });
     }
     // ----- 4-way mor zebras + cross streets: BOTH junctions (v24) -----
     // Each mor gets zebras on all 4 arms, stop lines, a 100-long cross
     // street and its own footpaths — same cheap flat boxes as before.
     [MOR_X, MOR2_X].forEach(function(morX){
       for(var mz1=-1.6; mz1<=1.6; mz1+=0.8){
-        box(0.45, 0.02, 10.6, 0xe8e8e8, morX - 9 + mz1, 0.075, 0, scene3, 0.8).castShadow = false; // west arm
-        box(0.45, 0.02, 10.6, 0xe8e8e8, morX + 9 + mz1, 0.075, 0, scene3, 0.8).castShadow = false; // east arm
-        box(10.4, 0.02, 0.45, 0xe8e8e8, morX, 0.075, -9.6 + mz1, scene3, 0.8).castShadow = false;   // north arm
-        box(10.4, 0.02, 0.45, 0xe8e8e8, morX, 0.075,  9.6 + mz1, scene3, 0.8).castShadow = false;   // south arm
+        markings.push({ x:morX - 9 + mz1, y:0.075, z:0, sx:0.45, sy:0.02, sz:10.6, color:0xe8e8e8 });
+        markings.push({ x:morX + 9 + mz1, y:0.075, z:0, sx:0.45, sy:0.02, sz:10.6, color:0xe8e8e8 });
+        markings.push({ x:morX, y:0.075, z:-9.6 + mz1, sx:10.4, sy:0.02, sz:0.45, color:0xe8e8e8 });
+        markings.push({ x:morX, y:0.075, z: 9.6 + mz1, sx:10.4, sy:0.02, sz:0.45, color:0xe8e8e8 });
       }
-      // stop lines where cross bikes wait for the mor light
-      box(10.4, 0.02, 0.4, 0xffffff, morX, 0.075, -8.6, scene3, 0.8).castShadow = false;
-      box(10.4, 0.02, 0.4, 0xffffff, morX, 0.075,  8.6, scene3, 0.8).castShadow = false;
+      markings.push({ x:morX, y:0.075, z:-8.6, sx:10.4, sy:0.02, sz:0.4, color:0xffffff });
+      markings.push({ x:morX, y:0.075, z: 8.6, sx:10.4, sy:0.02, sz:0.4, color:0xffffff });
       // cross street (north–south) so the patrol area feels like a real
       // junction Mama can roam across, not a single straight strip
       var crossRoad = box(11, 0.055, 100, 0x2b2f33, morX, 0.028, 0, scene3, 0.95);
       crossRoad.castShadow = false;
-      // dashed centre line on the cross street (a gap inside the junction box)
+      crossRoad.material = pbrMat('asphalt', 0.96, 4, 30);
       for(var cz2=-48; cz2<=48; cz2+=4){
         if(Math.abs(cz2) < 7) continue;
-        box(0.16, 0.02, 2.2, 0xffc61a, morX, 0.07, cz2, scene3, 0.8).castShadow = false;
+        markings.push({ x:morX, y:0.07, z:cz2, sx:0.16, sy:0.02, sz:2.2, color:0xffc61a });
       }
-      // footpaths running along the cross street, away from the junction
       [morX - 6.6, morX + 6.6].forEach(function(px3){
-        box(2.2, 0.12, 36, 0xb9b3a4, px3, 0.06, -30, scene3, 1).castShadow = false;
-        box(2.2, 0.12, 36, 0xb9b3a4, px3, 0.06,  30, scene3, 1).castShadow = false;
+        box(2.2, 0.12, 36, 0xb9b3a4, px3, 0.06, -30, scene3, 1).material = pbrMat('footpath', 1, 1, 16);
+        box(2.2, 0.12, 36, 0xb9b3a4, px3, 0.06,  30, scene3, 1).material = pbrMat('footpath', 1, 1, 16);
       });
     });
     // footpath extensions around the junctions (gaps where the mors cross)
     [-11.2, 11.2].forEach(function(pz2){
-      box(86.5, 0.12, 2.2, 0xb9b3a4, -71.75, 0.06, pz2, scene3, 1).castShadow = false;
-      box(61, 0.12, 2.2, 0xb9b3a4, 15, 0.06, pz2, scene3, 1).castShadow = false;
-      box(56.5, 0.12, 2.2, 0xb9b3a4, 86.75, 0.06, pz2, scene3, 1).castShadow = false;
+      box(86.5, 0.12, 2.2, 0xb9b3a4, -71.75, 0.06, pz2, scene3, 1).material = pbrMat('footpath', 1, 40, 1);
+      box(61, 0.12, 2.2, 0xb9b3a4, 15, 0.06, pz2, scene3, 1).material = pbrMat('footpath', 1, 28, 1);
+      box(56.5, 0.12, 2.2, 0xb9b3a4, 86.75, 0.06, pz2, scene3, 1).material = pbrMat('footpath', 1, 26, 1);
     });
+    instanced(new THREE.BoxGeometry(1,1,1),
+      new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.8 }), markings, scene3, false, true);
     // checkpoint cones + barrier near the start so the check-post reads instantly
-    function trafficCone(x, z){
-      var coneG = new THREE.Group();
-      var c1 = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 12), mat(0xe85d1a, 0.6));
-      c1.position.y = 0.32; c1.castShadow = true; coneG.add(c1);
-      box(0.34, 0.05, 0.34, 0xffffff, 0, 0.30, 0, coneG, 0.5);
-      box(0.5, 0.05, 0.5, 0xe85d1a, 0, 0.03, 0, coneG, 0.6);
-      coneG.position.set(x, 0, z); scene3.add(coneG);
-      addCircleCollider(x, z, 0.30);
-    }
-    trafficCone(3.2, -5.4); trafficCone(3.2, 5.4); trafficCone(-3.4, -5.4); trafficCone(9.5, 0);
+    var coneSpots = [[3.2,-5.4],[3.2,5.4],[-3.4,-5.4],[9.5,0]];
+    coneSpots.forEach(function(cs){ addCircleCollider(cs[0], cs[1], 0.30); });
+    instanced(new THREE.ConeGeometry(0.22, 0.55, 12), mat(0xe85d1a, 0.6),
+      coneSpots.map(function(cs){ return { x:cs[0], y:0.32, z:cs[1] }; }), scene3, true);
+    instanced(new THREE.BoxGeometry(0.34, 0.05, 0.34), mat(0xffffff, 0.5),
+      coneSpots.map(function(cs){ return { x:cs[0], y:0.30, z:cs[1] }; }), scene3, false);
+    instanced(new THREE.BoxGeometry(0.5, 0.05, 0.5), mat(0xe85d1a, 0.6),
+      coneSpots.map(function(cs){ return { x:cs[0], y:0.03, z:cs[1] }; }), scene3, false);
     // striped barrier arm
     var barrier = new THREE.Group();
     box(0.18, 1.0, 0.18, 0x3a3f44, 0, 0.5, 0, barrier, 0.5);
@@ -2380,6 +2542,9 @@
         var tl = new THREE.Mesh(new THREE.SphereGeometry(0.10, 10, 8),
           new THREE.MeshStandardMaterial({ color:lampDef[0], emissive:lampDef[0], emissiveIntensity:0.12 }));
         tl.position.set(0, lampDef[1], 0.17); grp.add(tl);
+        var halo = glowSprite(lampDef[0], 0.85, 0.0); // v44 emissive bloom halo
+        halo.position.set(0, lampDef[1], 0.24); grp.add(halo);
+        tl.userData.halo = halo;
         lamps.push(tl);
       });
       grp.position.set(x, 0, z); grp.rotation.y = rotY || 0;
@@ -2465,7 +2630,9 @@
         if(!((bx + bw > -31 && bx < -13) || (bx + bw > 43 && bx < 61))){
           var tex = buildingTexture(bases[bi % bases.length], litC);
           var bm = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd),
-            new THREE.MeshStandardMaterial({ map:tex, roughness:0.95 }));
+            new THREE.MeshStandardMaterial({ map:tex, roughness:0.95,
+              roughnessMap:pbrMaps('wall').roughnessMap, normalMap:pbrMaps('wall').normalMap,
+              normalScale:new THREE.Vector2(0.35,0.35) }));
           bm.position.set(bx + bw/2, bh/2, side * (12.6 + bd/2));
           bm.castShadow = true; bm.receiveShadow = true;
           scene3.add(bm);
@@ -2485,7 +2652,9 @@
             var cbd = 6 + Math.random()*4;   // width along the street (z)
             var ctex = buildingTexture(bases[Math.floor(Math.random()*bases.length)], litC);
             var cm = new THREE.Mesh(new THREE.BoxGeometry(cbw, cbh, cbd),
-              new THREE.MeshStandardMaterial({ map:ctex, roughness:0.95 }));
+              new THREE.MeshStandardMaterial({ map:ctex, roughness:0.95,
+                roughnessMap:pbrMaps('wall').roughnessMap, normalMap:pbrMaps('wall').normalMap,
+                normalScale:new THREE.Vector2(0.35,0.35) }));
             cm.position.set(morBX + cs * (7.7 + cbw/2), cbh/2, czs * (cz + cbd/2));
             cm.castShadow = true; cm.receiveShadow = true;
             scene3.add(cm);
@@ -2496,8 +2665,10 @@
     });
     // shop awnings at street level so buildings feel like Dhaka shops, not plain blocks
     [-14, 8, 34, -70, 64, 92, -96].forEach(function(ax){
-      box(4.2, 0.08, 1.4, 0xd92d20, ax, 2.1, -10.6, scene3, 0.6).rotation.x = 0.25;
-      box(4.2, 0.08, 1.4, 0x175cd3, ax + 6, 2.1, 10.6, scene3, 0.6).rotation.x = -0.25;
+      var awn1 = box(4.2, 0.08, 1.4, 0xd92d20, ax, 2.1, -10.6, scene3, 0.6);
+      awn1.rotation.x = 0.25; awn1.material = pbrMat('canopy', 0.75, 3, 1, 0xd92d20);
+      var awn2 = box(4.2, 0.08, 1.4, 0x175cd3, ax + 6, 2.1, 10.6, scene3, 0.6);
+      awn2.rotation.x = -0.25; awn2.material = pbrMat('canopy', 0.75, 3, 1, 0x175cd3);
     });
     // ----- Dhaka shop signboards: our OWN Bangla boards (canvas textures) -----
     // Same street feeling as the viral Dhaka games — familiar shop names,
@@ -2518,7 +2689,8 @@
     var shopBoards = [];
     function shopBoard(name, sub, bg, fg, x, z, faceSouth){
       var tex = shopTexture(name, sub, bg, fg);
-      var face = new THREE.MeshStandardMaterial({ map:tex, roughness:0.7 });
+      var face = new THREE.MeshStandardMaterial({ map:tex, roughness:0.7,
+        emissive:0xffffff, emissiveMap:tex, emissiveIntensity:0.16 }); // v44 lit board
       var sideM = mat(0x222222, 0.8);
       var mesh = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.45, 0.14),
         faceSouth ? [sideM, sideM, sideM, sideM, face, sideM] : [sideM, sideM, sideM, sideM, sideM, face]);
@@ -2669,12 +2841,15 @@
     // ----- metro rail pillars + elevated beam crossing the far end -----
     // Dhaka's metro is the skyline everyone recognises; simple grey pillars
     // and one beam give that feel with 10 cheap meshes.
+    var pillarSpots = [];
     for(var mx=-104; mx<=104; mx+=16){
-      var pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 7.5, 10), mat(0x9aa0a6, 0.9));
-      pillar.position.set(mx, 3.75, -14.5); pillar.castShadow = true; scene3.add(pillar);
+      pillarSpots.push(mx);
       addCircleCollider(mx, -14.5, 0.66, null, true); // metro pillar is solid
-      box(2.6, 0.5, 1.6, 0x8a9199, mx, 7.6, -14.5, scene3, 0.9);
     }
+    instanced(new THREE.CylinderGeometry(0.42, 0.5, 7.5, 10), pbrMat('concrete', 0.9, 2, 6),
+      pillarSpots.map(function(px){ return { x:px, y:3.75, z:-14.5 }; }), scene3, true);
+    instanced(new THREE.BoxGeometry(2.6, 0.5, 1.6), pbrMat('concrete', 0.9, 2, 1),
+      pillarSpots.map(function(px){ return { x:px, y:7.6, z:-14.5 }; }), scene3, false);
     box(216, 0.7, 2.2, 0x8a9199, 0, 8.15, -14.5, scene3, 0.9).castShadow = false;
     box(216, 0.9, 0.18, 0x175cd3, 0, 8.7, -13.35, scene3, 0.7).castShadow = false;
     // roadside hawker cart + umbrella near the junction (street life)
@@ -2699,33 +2874,43 @@
       hole.rotation.x = -Math.PI/2; hole.position.set(ph[0], 0.085, ph[1]); scene3.add(hole);
     });
     // ----- trees on sidewalks -----
-    var trunkM = mat(0x6d4c2f, 1), leafM = mat(0x3e7d3a, 1);
+    var treeSpots = [];
     for(var tx=-108; tx<=108; tx+=12){
       [-9.6, 9.6].forEach(function(tz){
-        var t = new THREE.Group();
-        var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 1.1, 7), trunkM);
-        trunk.position.y = 0.55; trunk.castShadow = true; t.add(trunk);
-        var leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.85, 0), leafM);
-        leaf.position.y = 1.6; leaf.castShadow = true; t.add(leaf);
         var treeX = tx + (tz>0 ? 3 : 0);
-        if(Math.abs(treeX - MOR_X) < 7.5 || Math.abs(treeX - MOR2_X) < 7.5) return; // keep both mor crossings clear
-        t.position.set(treeX, 0, tz);
-        scene3.add(t);
+        if(Math.abs(treeX - MOR_X) < 7.5 || Math.abs(treeX - MOR2_X) < 7.5) return;
+        // procedural variation: seeded scale/rotation per tree
+        treeSpots.push({ x:treeX, z:tz, s:0.88 + srand()*0.3, ry:srand()*Math.PI*2,
+          leaf:[0x3e7d3a,0x4a8a3f,0x35703a,0x559544][Math.floor(srand()*4)],
+          trunk:[0x6d4c2f,0x7a5636,0x5f4229][Math.floor(srand()*3)] });
         addCircleCollider(treeX, tz, 0.34, null, true);
       });
     }
+    instanced(new THREE.CylinderGeometry(0.09, 0.13, 1.1, 7),
+      new THREE.MeshStandardMaterial({ color:0xffffff, roughness:1 }),
+      treeSpots.map(function(t){ return { x:t.x, y:0.55*t.s, z:t.z, ry:t.ry, sx:t.s, sy:t.s, sz:t.s, color:t.trunk }; }), scene3, true);
+    instanced(new THREE.IcosahedronGeometry(0.85, 0),
+      new THREE.MeshStandardMaterial({ color:0xffffff, roughness:1 }),
+      treeSpots.map(function(t){ return { x:t.x, y:1.6*t.s, z:t.z, ry:t.ry, sx:t.s, sy:t.s, sz:t.s, color:t.leaf }; }), scene3, true);
     // ----- street lights -----
+    var lampSpots = [];
     for(var lx=-96; lx<=96; lx+=24){
       [-6.6, 6.6].forEach(function(lz){
-        if(Math.abs(lx - MOR_X) < 7.5 || Math.abs(lx - MOR2_X) < 7.5) return; // no lamp post standing in a mor
-        var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.4, 6), mat(0x3a3f44, 0.5, 0.6));
-        pole.position.set(lx, 1.7, lz); pole.castShadow = true; scene3.add(pole);
+        if(Math.abs(lx - MOR_X) < 7.5 || Math.abs(lx - MOR2_X) < 7.5) return;
+        lampSpots.push({ x:lx, z:lz });
         addCircleCollider(lx, lz, 0.26, null, true);
-        var lampM = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8),
-          new THREE.MeshStandardMaterial({ color:0xfff3b0, emissive:0xffdf6b, emissiveIntensity:0.7 }));
-        lampM.position.set(lx, 3.45, lz); scene3.add(lampM);
       });
     }
+    instanced(new THREE.CylinderGeometry(0.05, 0.05, 3.4, 6), mat(0x3a3f44, 0.5, 0.6),
+      lampSpots.map(function(l){ return { x:l.x, y:1.7, z:l.z }; }), scene3, true);
+    instanced(new THREE.SphereGeometry(0.13, 8, 8),
+      new THREE.MeshStandardMaterial({ color:0xfff3b0, emissive:0xffdf6b, emissiveIntensity:1.1 }),
+      lampSpots.map(function(l){ return { x:l.x, y:3.45, z:l.z }; }), scene3, false);
+    // v44 bloom halo around every street lamp — one additive instanced sphere set
+    instanced(new THREE.SphereGeometry(0.42, 10, 8),
+      new THREE.MeshBasicMaterial({ color:0xffdf6b, transparent:true, opacity:0.16,
+        blending:THREE.AdditiveBlending, depthWrite:false }),
+      lampSpots.map(function(l){ return { x:l.x, y:3.45, z:l.z }; }), scene3, false, false);
     // ----- clouds drifting over the skyline -----
     var clouds = [];
     var cloudM = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:1 });
@@ -2837,16 +3022,16 @@
     placeGroups.push(gFarm);
     // 1 — BIJOY SARANI: tall flag poles (Bangladesh flag) + roundabout planters
     var gBijoy = new THREE.Group();
-    [[-95,-8.9],[-60,8.9],[-38,-8.9],[5,8.9],[25,-8.9],[85,8.9],[-6,-8.9],[17,-8.9]].forEach(function(fp){ // last two near spawn
-      var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 4.6, 8), mat(0xe8e8e8, 0.5, 0.4));
-      pole.position.set(fp[0], 2.3, fp[1]); pole.castShadow = true; gBijoy.add(pole);
-      var flag = box(1.15, 0.7, 0.04, 0x006a4e, fp[0] + 0.6, 4.15, fp[1], gBijoy, 0.6);
-      var disc = new THREE.Mesh(new THREE.CircleGeometry(0.19, 12), mat(0xf42a41, 0.6));
-      disc.position.set(fp[0] + 0.6, 4.15, fp[1] + (fp[1] < 0 ? 0.03 : -0.03));
-      if(fp[1] > 0) disc.rotation.y = Math.PI;
-      gBijoy.add(disc);
-      addCircleCollider(fp[0], fp[1], 0.26, 1, true);
-    });
+    var flagSpots = [[-95,-8.9],[-60,8.9],[-38,-8.9],[5,8.9],[25,-8.9],[85,8.9],[-6,-8.9],[17,-8.9]];
+    flagSpots.forEach(function(fp){ addCircleCollider(fp[0], fp[1], 0.26, 1, true); });
+    instanced(new THREE.CylinderGeometry(0.06, 0.08, 4.6, 8), mat(0xe8e8e8, 0.5, 0.4),
+      flagSpots.map(function(fp){ return { x:fp[0], y:2.3, z:fp[1] }; }), gBijoy, true);
+    instanced(new THREE.BoxGeometry(1.15, 0.7, 0.04), mat(0x006a4e, 0.6),
+      flagSpots.map(function(fp){ return { x:fp[0] + 0.6, y:4.15, z:fp[1] }; }), gBijoy, false);
+    instanced(new THREE.CircleGeometry(0.19, 12),
+      new THREE.MeshStandardMaterial({ color:0xf42a41, roughness:0.6, side:THREE.DoubleSide }),
+      flagSpots.map(function(fp){ return { x:fp[0] + 0.6, y:4.15, z:fp[1] + (fp[1] < 0 ? 0.03 : -0.03),
+        ry: fp[1] > 0 ? Math.PI : 0 }; }), gBijoy, false);
     [[-70,-8.9],[68,8.9]].forEach(function(pp){
       var pl = new THREE.Group();
       var base = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.7, 0.5, 12), mat(0xb9b3a4, 1));
@@ -2862,6 +3047,7 @@
     // 2 — SHAHBAGH: flower stalls with colourful flower blobs + buckets
     var gShah = new THREE.Group();
     var flowerCols = [0xe75480, 0xd92d20, 0xffc61a, 0xffffff, 0xad1457];
+    var flowerSpots = [], bucketSpots = [];
     [[-85,-8.9,'#e75480'],[-48,8.9,'#f2c200'],[12,-8.9,'#e75480'],[72,8.9,'#f2c200'],[-6,-8.9,'#e75480']].forEach(function(fs, fi){ // last stall near spawn
       var st = new THREE.Group();
       box(2.4, 0.8, 1.1, 0x8d6e63, 0, 0.4, 0, st, 0.8);               // table
@@ -2869,24 +3055,25 @@
       aw.rotation.x = fs[1] < 0 ? 0.25 : -0.25;                        // awning
       box(0.08, 2.1, 0.08, 0x3a3f44, -1.2, 1.05, 0.6, st, 0.5);
       box(0.08, 2.1, 0.08, 0x3a3f44, 1.2, 1.05, 0.6, st, 0.5);
-      flowerBlob(-0.7, 0.95, 0, flowerCols[fi % 5], st);
-      flowerBlob(0, 0.98, 0.1, flowerCols[(fi + 2) % 5], st);
-      flowerBlob(0.7, 0.95, -0.05, flowerCols[(fi + 4) % 5], st);
+      flowerSpots.push({ x:fs[0]-0.7, y:0.95, z:fs[1], color:flowerCols[fi % 5] });
+      flowerSpots.push({ x:fs[0], y:0.98, z:fs[1]+0.1, color:flowerCols[(fi + 2) % 5] });
+      flowerSpots.push({ x:fs[0]+0.7, y:0.95, z:fs[1]-0.05, color:flowerCols[(fi + 4) % 5] });
       st.position.set(fs[0], 0, fs[1]); gShah.add(st);
       addBoxCollider(fs[0], fs[1], 1.38, 0.68, 0, 2);
     });
-    [[-68,8.9],[-35,-8.9],[38,8.9],[95,-8.9],[17,-8.9]].forEach(function(bk, bi){ // last bucket near spawn
-      var bu = new THREE.Group();
-      var pot = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 0.7, 10), mat(0x175cd3, 0.7));
-      pot.position.y = 0.35; pot.castShadow = true; bu.add(pot);
-      flowerBlob(-0.12, 0.85, 0.05, flowerCols[bi % 5], bu);
-      flowerBlob(0.14, 0.88, -0.08, flowerCols[(bi + 2) % 5], bu);
-      bu.position.set(bk[0], 0, bk[1]); gShah.add(bu);
+    [[-68,8.9],[-35,-8.9],[38,8.9],[95,-8.9],[17,-8.9]].forEach(function(bk, bi){
+      bucketSpots.push({ x:bk[0], y:0.35, z:bk[1] });
+      flowerSpots.push({ x:bk[0]-0.12, y:0.85, z:bk[1]+0.05, color:flowerCols[bi % 5] });
+      flowerSpots.push({ x:bk[0]+0.14, y:0.88, z:bk[1]-0.08, color:flowerCols[(bi + 2) % 5] });
       addCircleCollider(bk[0], bk[1], 0.56, 2);
     });
+    instanced(new THREE.CylinderGeometry(0.42, 0.34, 0.7, 10), mat(0x175cd3, 0.7), bucketSpots, gShah, true);
+    instanced(new THREE.SphereGeometry(0.17, 6, 5),
+      new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.7 }), flowerSpots, gShah, false);
     placeGroups.push(gShah);
     // 3 — GULISTAN: market stalls with awnings + crates + a footpath crowd
     var gGul = new THREE.Group();
+    var crateSpots = [], crowdSpots = [];
     [[-78,-8.9,0xd92d20],[-35,8.9,0x175cd3],[18,-8.9,0xd92d20],[82,8.9,0x175cd3],[6,-8.9,0xd92d20]].forEach(function(ms){ // last stall near spawn
       var mk = new THREE.Group();
       box(2.4, 0.9, 1.1, 0x6d4c2f, 0, 0.45, 0, mk, 0.8);              // counter
@@ -2894,22 +3081,22 @@
       aw2.rotation.x = ms[1] < 0 ? 0.25 : -0.25;
       box(0.08, 2.15, 0.08, 0x3a3f44, -1.2, 1.07, 0.6, mk, 0.5);
       box(0.08, 2.15, 0.08, 0x3a3f44, 1.2, 1.07, 0.6, mk, 0.5);
-      box(0.5, 0.4, 0.5, 0xc9a227, -0.6, 1.1, 0, mk, 0.8);            // crates
-      box(0.45, 0.35, 0.45, 0x8d6e63, 0.55, 1.08, 0.1, mk, 0.8);
+      crateSpots.push({ x:ms[0]-0.6, y:1.1, z:ms[1], sx:0.5, sy:0.4, sz:0.5, color:0xc9a227 });
+      crateSpots.push({ x:ms[0]+0.55, y:1.08, z:ms[1]+0.1, sx:0.45, sy:0.35, sz:0.45, color:0x8d6e63 });
       mk.position.set(ms[0], 0, ms[1]); gGul.add(mk);
       addBoxCollider(ms[0], ms[1], 1.38, 0.68, 0, 3);
     });
-    [[-95,8.9],[-62,-8.9],[-8,8.9],[8,-8.9],[33,8.9],[70,-8.9],[92,8.9],[104,-8.9],[-6,-8.9],[16,-8.9]].forEach(function(cp, ci){ // last two near spawn
-      var fig = new THREE.Group();
-      var body = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.78, 8), mat(SHIRTS[ci % SHIRTS.length], 0.8));
-      body.position.y = 0.39; body.castShadow = true; fig.add(body);
-      var head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), mat(0xb07a45, 0.6));
-      head.position.y = 0.9; fig.add(head);
-      fig.position.set(cp[0], 0, cp[1]);
-      fig.rotation.y = cp[1] < 0 ? 0 : Math.PI;
-      gGul.add(fig);
+    [[-95,8.9],[-62,-8.9],[-8,8.9],[8,-8.9],[33,8.9],[70,-8.9],[92,8.9],[104,-8.9],[-6,-8.9],[16,-8.9]].forEach(function(cp, ci){
+      crowdSpots.push({ x:cp[0], z:cp[1], color:SHIRTS[ci % SHIRTS.length] });
       addCircleCollider(cp[0], cp[1], 0.34, 3);
     });
+    instanced(new THREE.BoxGeometry(1,1,1),
+      new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.8 }), crateSpots, gGul, false);
+    instanced(new THREE.CylinderGeometry(0.17, 0.19, 0.78, 8),
+      new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.8 }),
+      crowdSpots.map(function(c){ return { x:c.x, y:0.39, z:c.z, color:c.color }; }), gGul, true);
+    instanced(new THREE.SphereGeometry(0.12, 8, 8), mat(0xb07a45, 0.6),
+      crowdSpots.map(function(c){ return { x:c.x, y:0.9, z:c.z }; }), gGul, false);
     placeGroups.push(gGul);
     placeGroups.forEach(function(pg, pgi){
       pg.visible = (pgi === 0);
@@ -3146,6 +3333,8 @@
     var stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.10, 0.22),
       new THREE.MeshBasicMaterial({ color:0xd3f9d8, side:THREE.DoubleSide }));
     stripe.position.z = 0.002; note.add(stripe);
+    var catchGlow = glowSprite(0x7be495, 1.1, 0.5); // v44 catch flash bloom
+    note.add(catchGlow);
     note.position.copy(fromPos); note.position.y = 1.15;
     scene3.add(note);
     moneyAnims.push({ mesh:note, t:0, from:fromPos.clone() });
@@ -3897,7 +4086,10 @@
           var activeIdx = tlObj.phase === 0 ? 0 : (tlObj.phase === 1 ? 2 : 1);
           for(var tli=0; tli<tlObj.lamps.length; tli++){
             // two lights share the cycle: lamps repeat [red, yellow, green]
-            tlObj.lamps[tli].material.emissiveIntensity = (tli % 3 === activeIdx) ? 1.5 : 0.1;
+            var lampOn = (tli % 3 === activeIdx);
+            tlObj.lamps[tli].material.emissiveIntensity = lampOn ? 1.9 : 0.1;
+            if(tlObj.lamps[tli].userData.halo)
+              tlObj.lamps[tli].userData.halo.material.opacity = lampOn ? 0.55 : 0.0;
           }
         }
         // rickshaw bell when a bike passes close + hawker call near the tea stall
@@ -4507,6 +4699,7 @@
     placeBanner: function(){ return placeBannerName ? placeBannerName.textContent : ''; },
     skyHex: function(){ return scene3 && scene3.background ? '#'+scene3.background.getHexString() : ''; },
     teleport: function(x, z, angle){ if(sgPos){ sgPos.x = x; sgPos.z = z; } if(angle != null){ sgAngle = angle; camYaw = angle; } },
+    setPlace: function(i){ placeIndex = Math.max(0, Math.min(PLACES.length-1, i)); applyPlace(false); },
     bikeList: function(){ return bikes.map(function(b){ return { x:b.group.position.x, z:b.group.position.z, dir:b.dir, axis:b.axis, stopped:b.stopped, riders:b.riders, helmet:b.hasHelmet }; }); },
     colliders: function(){ return { statik: colliders.length, place: placeColliders.map(function(l){ return l.length; }) }; },
     perf: function(){
@@ -4514,7 +4707,10 @@
       if(scene3) scene3.traverse(function(o){ if(o.isMesh){ meshes++;
         if(o.geometry) geos[o.geometry.uuid] = 1;
         var mm = o.material; if(mm){ if(Array.isArray(mm)) mm.forEach(function(x){ mats[x.uuid]=1; }); else mats[mm.uuid]=1; } } });
-      return { meshes: meshes, uniqueGeometries: Object.keys(geos).length, uniqueMaterials: Object.keys(mats).length,
+      var instMeshes = 0, instCount = 0;
+      if(scene3) scene3.traverse(function(o){ if(o.isInstancedMesh){ instMeshes++; instCount += o.count; } });
+      return { meshes: meshes, instancedMeshes: instMeshes, instances: instCount,
+        uniqueGeometries: Object.keys(geos).length, uniqueMaterials: Object.keys(mats).length,
         drawCalls: renderer && renderer.info ? renderer.info.render.calls : null,
         triangles: renderer && renderer.info ? renderer.info.render.triangles : null };
     }
