@@ -140,8 +140,21 @@
   .hearts{display:flex; gap:3px; align-items:center}
   .hearts svg{width:22px;height:22px; display:block}
   .hearts .lost{opacity:.18; filter:grayscale(1)}
-  .streak{display:none; color:#b54708; font-weight:800; white-space:nowrap}
-  .streak.on{display:inline}
+  .streak{display:none; color:#b54708; font-weight:800; white-space:nowrap; align-items:center; gap:3px}
+  .streak.on{display:inline-flex}
+  .streak svg{width:15px;height:15px}
+  /* v45 HUD polish */
+  .hud{background:linear-gradient(180deg,var(--card),#f3efe4)}
+  .hud .stats>span{background:var(--paper); border:2px solid var(--line); border-radius:999px; padding:3px 10px}
+  .place-wrap{display:flex; flex-direction:column; gap:3px; min-width:104px}
+  .place-prog{height:6px; background:#e4ddcb; border-radius:999px; overflow:hidden}
+  .place-fill{height:100%; width:0%; background:linear-gradient(90deg,#12805c,#ffc61a); border-radius:999px; transition:width .4s ease}
+  .rank-mini{font-size:11px; font-weight:800; color:#8a6d00; letter-spacing:.01em; white-space:nowrap}
+  .hearts.low{animation:heartPulse .7s ease-in-out infinite}
+  @keyframes heartPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.22)}}
+  .fine-pop{animation:finePop .45s ease}
+  @keyframes finePop{0%{transform:scale(1)}40%{transform:scale(1.28); color:#12805c}100%{transform:scale(1)}}
+  @media (prefers-reduced-motion: reduce){.hearts.low,.fine-pop{animation:none}}
   .sound-btn{
     flex:0 0 auto; width:44px; height:44px; min-height:44px; padding:0;
     border-radius:50%; border:2px solid var(--line); background:var(--paper); color:var(--ink);
@@ -783,7 +796,11 @@
 
   <!-- HUD -->
   <div class="hud" id="hud">
-    <div class="place" id="hudPlace">ফার্মগেট • ঢাকা</div>
+    <div class="place-wrap">
+      <div class="place" id="hudPlace">ফার্মগেট • ঢাকা</div>
+      <div class="place-prog" title="পরের এলাকার অগ্রগতি"><div class="place-fill" id="placeFill"></div></div>
+      <div class="rank-mini" id="rankMini" title="তোমার পদবি"></div>
+    </div>
     <div class="timer" id="hudTimer" title="ডিউটি শিফটের বাকি সময়">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.8"/><path d="M9.5 2.8h5"/></svg>
       <span>শিফট <b id="hudTime">১:৩০</b></span><small>লক্ষ্য ৮টা</small>
@@ -809,7 +826,7 @@
       <div class="sun"></div>
       <span class="badge">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>
-        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৪৪
+        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৪৫
       </span>
       <div class="buildings" aria-hidden="true">
         <div class="bld" style="height:62px;background:#e2725b"></div>
@@ -1206,13 +1223,13 @@
   // Gulistan golden. Kept gentle so helmet colours stay unmistakable.
   var PLACES = [
     { name:"ফার্মগেট",     need:0,  speedBonus:0,   sky:0xbfe6f2,
-      sun:0xfff2d8, sunI:1.60, hemiSky:0xeaf6ff, hemiGround:0x5c6650, hemiI:0.95, exposure:1.08 },
+      sun:0xfff2d8, sunI:1.60, hemiSky:0xeaf6ff, hemiGround:0x5c6650, hemiI:0.95, exposure:1.08, emissive:1.0 },
     { name:"বিজয় সরণি",   need:5,  speedBonus:1.6, sky:0xd9efd9,
-      sun:0xf4ffd8, sunI:1.65, hemiSky:0xe6ffe9, hemiGround:0x4f6b45, hemiI:1.00, exposure:1.10 },
+      sun:0xf4ffd8, sunI:1.65, hemiSky:0xe6ffe9, hemiGround:0x4f6b45, hemiI:1.00, exposure:1.10, emissive:1.15 },
     { name:"শাহবাগ",       need:10, speedBonus:3.2, sky:0xf6dfe8,
-      sun:0xffe3ec, sunI:1.55, hemiSky:0xfff0f4, hemiGround:0x6b5560, hemiI:0.98, exposure:1.07 },
+      sun:0xffe3ec, sunI:1.55, hemiSky:0xfff0f4, hemiGround:0x6b5560, hemiI:0.98, exposure:1.07, emissive:1.15 },
     { name:"গুলিস্তান",    need:15, speedBonus:5.0, sky:0xf7e3c2,
-      sun:0xffdf9e, sunI:1.70, hemiSky:0xfff3d6, hemiGround:0x6b5a3a, hemiI:0.95, exposure:1.12 }
+      sun:0xffdf9e, sunI:1.70, hemiSky:0xfff3d6, hemiGround:0x6b5a3a, hemiI:0.95, exposure:1.12, emissive:1.35 }
   ];
   var CATCH_RANGE = 4.6;      // world units — sergeant must be this close
   var WORLD_X = 92;           // v24 BIGGER MAP: roam bounds stretched ~60% — Karwan Bazar to Bongobazar
@@ -1293,6 +1310,7 @@
         var list = lists[li];
         for(var i=0; i<list.length; i++){
           var c = list[i];
+          if(c.off) continue; // v45 broken prop: no collision until respawn
           var mdx = sgPos.x - c.x, mdz = sgPos.z - c.z;
           var reach = (c.kind === 'c' ? c.r : Math.max(c.hw, c.hd)) + MAMA_R + 0.6;
           if(mdx*mdx + mdz*mdz > reach*reach) continue; // cheap broad-phase
@@ -1419,6 +1437,7 @@
   var placeIndex=0, patrolMeters=0;
   var chaseBike=null;
   var streak=0, bestStreak=0, armRaise=0;
+  var busSpeed = 7.5, busStopT = 0, busStoppedOnce = false; // v45 traffic
   var moneyAnims=[]; // banknotes flying from a stopped bike to Mama
   var lastResultText='';
 
@@ -1873,12 +1892,30 @@
     var html="";
     for(var i=0;i<3;i++){ html += '<span class="'+(i<hearts?"":"lost")+'">'+HEART_SVG+'</span>'; }
     heartsEl.innerHTML = html;
+    heartsEl.classList.toggle('low', hearts === 1); // v45 low-heart warning pulse
   }
+  var _lastFineShown = 0;
   function renderHUD(){
     hudCaught.textContent = gameMode==='shift' ? (bn(caught) + ' / ' + bn(SHIFT_TARGET)) : bn(caught);
     hudFine.textContent = bn(fine); renderHearts();
-    hudStreak.textContent = streak >= 2 ? ('ধারাবাহিক ×' + bn(streak)) : '';
+    if(fine > _lastFineShown){ // v45 +500 pop on the fine total
+      var fp = hudFine.parentElement;
+      if(fp){ fp.classList.remove('fine-pop'); void fp.offsetWidth; fp.classList.add('fine-pop'); }
+    }
+    _lastFineShown = fine;
+    hudStreak.innerHTML = streak >= 2
+      ? ('<svg viewBox="0 0 24 24" fill="#e8590c" aria-hidden="true"><path d="M12 2c1 4-3 5.5-3 9a3 3 0 0 0 6 0c0-1.2-.5-2.2-1-3.2C16.2 9.6 18 12 18 15a6 6 0 0 1-12 0c0-5 4.5-7.5 6-13z"/></svg>ধারাবাহিক ×' + bn(streak))
+      : '';
     hudStreak.classList.toggle('on', streak >= 2);
+    // v45: next-place progress + rank mini
+    var pf = document.getElementById('placeFill');
+    if(pf){
+      var cur = PLACES[placeIndex], nxt = PLACES[placeIndex+1];
+      pf.style.width = nxt ? Math.min(100, Math.max(0,
+        (caught - cur.need) / (nxt.need - cur.need) * 100)) + '%' : '100%';
+    }
+    var rm = document.getElementById('rankMini');
+    if(rm){ try{ rm.textContent = 'পদবি: ' + rankForLifetime(loadLifetime()).t; }catch(e){} }
     renderShiftTimer();
   }
   function bnClock(sec){
@@ -1908,6 +1945,9 @@
       patrolNext.textContent = "আরও " + bn(left) + "টা ধরলে " + PLACES[placeIndex+1].name;
     }
   }
+  // v45 emissive lighting registry: signboards/lamps graded per place
+  var _emissiveMats = [], _emissiveFactor = 1;
+  function registerEmissive(m){ _emissiveMats.push({ mat:m, base:m.emissiveIntensity }); return m; }
   function applyPlace(announce){
     hudPlace.textContent = PLACES[placeIndex].name + " • ঢাকা";
     updatePatrolMid();
@@ -1917,12 +1957,15 @@
     // at 5 / 10 / 15 catches — not just the signboard.
     if(scene3){
       var grade = PLACES[placeIndex];
-      if(grade.sky != null){ scene3.background.set(grade.sky); if(scene3.fog) scene3.fog.color.set(grade.sky); }
+      if(grade.sky != null){ scene3.background.set(grade.sky); if(scene3.fog) scene3.fog.color.set(grade.sky);
+        if(scene3.userData.skyDome) scene3.userData.skyDome.material.color.set(grade.sky).lerp(new THREE.Color(0xffffff), 0.72); }
       // v44: apply this place's colour grade (lights + exposure)
       var gSun = scene3.userData.sun, gHemi = scene3.userData.hemi;
       if(gSun && grade.sun != null){ gSun.color.set(grade.sun); gSun.intensity = grade.sunI; }
       if(gHemi && grade.hemiSky != null){ gHemi.color.set(grade.hemiSky); gHemi.groundColor.set(grade.hemiGround); gHemi.intensity = grade.hemiI; }
       if(renderer && grade.exposure != null) renderer.toneMappingExposure = grade.exposure;
+      _emissiveFactor = grade.emissive != null ? grade.emissive : 1;
+      _emissiveMats.forEach(function(e){ e.mat.emissiveIntensity = e.base * _emissiveFactor; });
       var pgs = scene3.userData.placeGroups;
       if(pgs){ for(var pi=0; pi<pgs.length; pi++){ if(pgs[pi]) pgs[pi].visible = (pi === placeIndex); } }
     }
@@ -1937,7 +1980,10 @@
     while(placeIndex+1 < PLACES.length && caught >= PLACES[placeIndex+1].need){
       placeIndex++; advanced = true;
     }
-    if(advanced){ applyPlace(true); if(PLACES[placeIndex].name === 'বিজয় সরণি') playVoiceSlot('area_announcement'); else sfxJingle(); } else updatePatrolMid();
+    if(advanced){ applyPlace(true);
+      if(sgPos) burst(sgPos.x, 2.2, sgPos.z, 42,
+        [0x006a4e,0xf42a41,0xffc61a,0xffffff,0x175cd3], 2.6, 3.4, 1.2, 3.6); // v45 place confetti
+      if(PLACES[placeIndex].name === 'বিজয় সরণি') playVoiceSlot('area_announcement'); else sfxJingle(); } else updatePatrolMid();
   }
   function showScreen(which){
     startScreen.classList.toggle('hidden', which!=='start');
@@ -2014,7 +2060,7 @@
     var hasColor = false;
     for(var i=0;i<list.length;i++){
       var t = list[i];
-      e.set(t.rx||0, t.ry||0, t.rz||0); q.setFromEuler(e);
+      e.set(t.rx||0, t.ry||0, t.rz||0, t.order||'XYZ'); q.setFromEuler(e);
       v.set(t.x||0, t.y||0, t.z||0);
       sc.set(t.sx==null?1:t.sx, t.sy==null?1:t.sy, t.sz==null?1:t.sz);
       m4.compose(v, q, sc); im.setMatrixAt(i, m4);
@@ -2110,6 +2156,9 @@
       map: repTex(maps.map), roughnessMap: repTex(maps.roughnessMap),
       normalMap: repTex(maps.normalMap), normalScale: new THREE.Vector2(0.7,0.7),
       roughness: rough==null?0.95:rough, metalness: 0,
+      // v45 fake SSS on cloth canopies: light bleeding through fabric
+      emissive: kind==='canopy' && tint!=null ? tint : 0x000000,
+      emissiveIntensity: kind==='canopy' ? 0.14 : 0,
       color: tint==null?0xffffff:tint });
     _pbrMatCache[key] = m;
     return m;
@@ -2135,6 +2184,433 @@
       blending:THREE.AdditiveBlending, depthWrite:false }));
     sp.scale.set(scale, scale, 1);
     return sp;
+  }
+
+
+  // ----- v45 AMBIENT OCCLUSION (baked / fake, phone-cheap) -----
+  // No SSAO full-screen pass: bundled three has no EffectComposer and a
+  // post pass would hurt cheap phones. Instead: soft radial contact-
+  // shadow discs under every solid prop (instanced from the collider
+  // data, so they match collision exactly), under Mama/bikes/bus, plus
+  // gradient AO strips at building bases and footpath curbs. Grounding,
+  // not dirt: daylight stays bright, opacity kept low.
+  var _aoMat = null, _aoStripMat = null;
+  function aoMaterial(){
+    if(_aoMat) return _aoMat;
+    var cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    var g = cv.getContext('2d');
+    var grad = g.createRadialGradient(64,64,4,64,64,64);
+    grad.addColorStop(0,'rgba(12,16,12,0.90)');
+    grad.addColorStop(0.55,'rgba(12,16,12,0.42)');
+    grad.addColorStop(1,'rgba(12,16,12,0)');
+    g.fillStyle = grad; g.fillRect(0,0,128,128);
+    _aoMat = new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(cv),
+      transparent:true, opacity:0.36, depthWrite:false });
+    return _aoMat;
+  }
+  function aoStripMaterial(){
+    if(_aoStripMat) return _aoStripMat;
+    var cv = document.createElement('canvas'); cv.width = 16; cv.height = 128;
+    var g = cv.getContext('2d');
+    var grad = g.createLinearGradient(0,0,0,128);
+    grad.addColorStop(0,'rgba(12,16,12,0)');
+    grad.addColorStop(1,'rgba(12,16,12,0.85)');
+    g.fillStyle = grad; g.fillRect(0,0,16,128);
+    var tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = THREE.RepeatWrapping;
+    _aoStripMat = new THREE.MeshBasicMaterial({ map:tex,
+      transparent:true, opacity:0.34, depthWrite:false });
+    return _aoStripMat;
+  }
+  // one soft disc in a moving group (Mama / bike / bus)
+  function contactDisc(parent, x, sx, sz){
+    var m = new THREE.Mesh(geo('aoDisc', function(){ return new THREE.PlaneGeometry(1,1); }), aoMaterial());
+    m.rotation.x = -Math.PI/2; m.position.set(x||0, 0.14, 0);
+    m.scale.set(sx, sz, 1); m.renderOrder = 1; m.castShadow = false; m.receiveShadow = false;
+    parent.add(m); return m;
+  }
+  // ground height the disc must sit on: road top 0.06, footpath top 0.12
+  function aoGroundY(x, z){
+    if(Math.abs(z) <= 6.2) return 0.09;
+    if(Math.abs(x - MOR_X) < 5.6 || Math.abs(x - MOR2_X) < 5.6) return 0.09; // cross streets
+    return 0.135;
+  }
+  // instanced discs for a whole collider list (static props / one place)
+  function aoDiscsFor(list, parent){
+    var spots = list.map(function(c){
+      if(c.kind === 'c') return { x:c.x, y:aoGroundY(c.x,c.z), z:c.z,
+        sx:(c.r+0.62)*2, sz:(c.r+0.62)*2, rx:-Math.PI/2 };
+      return { x:c.x, y:aoGroundY(c.x,c.z), z:c.z,
+        sx:(c.hw+0.62)*2, sz:(c.hd+0.62)*2, rx:-Math.PI/2,
+        ry:Math.atan2(c.sin, c.cos), order:'YXZ' };
+    });
+    var im = instanced(geo('aoDisc', function(){ return new THREE.PlaneGeometry(1,1); }),
+      aoMaterial(), spots, parent, false, false);
+    if(im) im.renderOrder = 1;
+    return im;
+  }
+  // long gradient strip (building base / curb), dark edge toward +z local
+  function aoStrip(parent, len, wid, x, y, z, flip){
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(len, wid), aoStripMaterial());
+    m.rotation.x = -Math.PI/2; if(flip) m.rotation.z = Math.PI;
+    m.position.set(x, y, z); m.renderOrder = 1;
+    m.castShadow = false; m.receiveShadow = false;
+    parent.add(m); return m;
+  }
+
+
+  // ----- v45 PROCEDURAL HDRI SKY -----
+  // No downloaded HDRI (licence + size): a 512x256 equirect canvas —
+  // vertical sky gradient, sun glow disc, noise clouds — used as a sky
+  // dome AND, via PMREM, as scene.environment so PBR surfaces pick up
+  // real sky reflections. Per-place grade tints the dome material.
+  function makeSkyTexture(){
+    var W = 512, H = 256;
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var g = cv.getContext('2d');
+    var grad = g.createLinearGradient(0,0,0,H);
+    grad.addColorStop(0,'#3f96d8'); grad.addColorStop(0.42,'#7fc2ec');
+    grad.addColorStop(0.55,'#c4e6f4'); grad.addColorStop(0.62,'#f0e4c4');
+    grad.addColorStop(1,'#8a9478');
+    g.fillStyle = grad; g.fillRect(0,0,W,H);
+    // sun glow (azimuth matched roughly to the directional sun)
+    var sunX = W*0.68, sunY = H*0.30;
+    var sg = g.createRadialGradient(sunX,sunY,2,sunX,sunY,90);
+    sg.addColorStop(0,'rgba(255,252,230,1)');
+    sg.addColorStop(0.12,'rgba(255,244,200,0.85)');
+    sg.addColorStop(0.45,'rgba(255,240,190,0.28)');
+    sg.addColorStop(1,'rgba(255,240,190,0)');
+    g.fillStyle = sg; g.fillRect(0,0,W,H);
+    // seeded noise clouds: soft white puffs in the upper half
+    var seed = 987654;
+    function rnd(){ seed = (seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }
+    for(var ci=0; ci<46; ci++){
+      var cx = rnd()*W, cy = H*0.10 + rnd()*H*0.34, cr = 14 + rnd()*42;
+      var cg = g.createRadialGradient(cx,cy,1,cx,cy,cr);
+      var a = 0.10 + rnd()*0.22;
+      cg.addColorStop(0,'rgba(255,255,255,'+a.toFixed(2)+')');
+      cg.addColorStop(1,'rgba(255,255,255,0)');
+      g.fillStyle = cg;
+      g.beginPath(); g.ellipse(cx,cy,cr*1.7,cr*0.55,0,0,Math.PI*2); g.fill();
+      if(cx < cr*2){ g.beginPath(); g.ellipse(cx+W,cy,cr*1.7,cr*0.55,0,0,Math.PI*2); g.fill(); }
+      if(cx > W-cr*2){ g.beginPath(); g.ellipse(cx-W,cy,cr*1.7,cr*0.55,0,0,Math.PI*2); g.fill(); }
+    }
+    var tex = new THREE.CanvasTexture(cv);
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    if(THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+  function addSkyDome(){
+    var tex = makeSkyTexture();
+    var dome = new THREE.Mesh(new THREE.SphereGeometry(235, 24, 14),
+      new THREE.MeshBasicMaterial({ map:tex, side:THREE.BackSide, fog:false, depthWrite:false }));
+    dome.renderOrder = -10;
+    scene3.add(dome);
+    scene3.userData.skyDome = dome;
+    try{
+      var pmrem = new THREE.PMREMGenerator(renderer);
+      var envRT = pmrem.fromEquirectangular(tex);
+      scene3.environment = envRT.texture;
+      if('environmentIntensity' in scene3) scene3.environmentIntensity = 0.22;
+      pmrem.dispose();
+    }catch(e){ /* hemisphere/dir balance already matches the sky */ }
+  }
+
+  // ----- v45 PARTICLES (pooled THREE.Points, capped, no alloc/frame) --
+  // Ambient dust motes in sunlight, golden catch burst, red wrong puff,
+  // bike exhaust wisps, place-change confetti, speed streaks (motion
+  // blur fake). One Points draw call, MAXP hard cap.
+  var MAXP = 420, pGeo = null, pPos = null, pCol = null, pVel = null,
+      pLife = null, pMaxLife = null, pGrav = null, pCursor = 0, pPoints = null,
+      pExhaustT = 0, pStreakT = 0;
+  function initParticles(){
+    pPos = new Float32Array(MAXP*3); pCol = new Float32Array(MAXP*3);
+    pVel = new Float32Array(MAXP*3); pLife = new Float32Array(MAXP);
+    pMaxLife = new Float32Array(MAXP); pGrav = new Float32Array(MAXP);
+    for(var i=0;i<MAXP;i++){ pPos[i*3+1] = -50; }
+    pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos,3));
+    pGeo.setAttribute('color', new THREE.BufferAttribute(pCol,3));
+    var cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    var g = cv.getContext('2d');
+    var grad = g.createRadialGradient(32,32,2,32,32,32);
+    grad.addColorStop(0,'rgba(255,255,255,1)');
+    grad.addColorStop(0.5,'rgba(255,255,255,0.5)');
+    grad.addColorStop(1,'rgba(255,255,255,0)');
+    g.fillStyle = grad; g.fillRect(0,0,64,64);
+    var matP = new THREE.PointsMaterial({ size:0.16, map:new THREE.CanvasTexture(cv),
+      vertexColors:true, transparent:true, opacity:0.85, depthWrite:false,
+      sizeAttenuation:true });
+    pPoints = new THREE.Points(pGeo, matP);
+    pPoints.frustumCulled = false; pPoints.renderOrder = 6;
+    scene3.add(pPoints);
+  }
+  var _pColor = null;
+  function spawnParticle(x,y,z,vx,vy,vz,life,grav,hex){
+    if(!pPoints) return;
+    if(!_pColor) _pColor = new THREE.Color();
+    var i = pCursor; pCursor = (pCursor+1) % MAXP;
+    pPos[i*3]=x; pPos[i*3+1]=y; pPos[i*3+2]=z;
+    pVel[i*3]=vx; pVel[i*3+1]=vy; pVel[i*3+2]=vz;
+    pLife[i]=life; pMaxLife[i]=life; pGrav[i]=grav;
+    _pColor.setHex(hex);
+    pCol[i*3]=_pColor.r; pCol[i*3+1]=_pColor.g; pCol[i*3+2]=_pColor.b;
+  }
+  function burst(x,y,z,n,hexes,speed,up,life,grav){
+    for(var k=0;k<n;k++){
+      var a = Math.random()*Math.PI*2, r = Math.random()*speed;
+      spawnParticle(x,y,z, Math.cos(a)*r, up*(0.4+Math.random()), Math.sin(a)*r,
+        life*(0.6+Math.random()*0.7), grav, hexes[k % hexes.length]);
+    }
+  }
+  function updateParticles(dt){
+    if(!pPoints || dt <= 0) return;
+    // ambient dust motes drifting in the sunlight around Mama
+    if(sgPos && Math.random() < 0.5){
+      spawnParticle(sgPos.x + (Math.random()-0.5)*22, 0.4+Math.random()*3.2,
+        sgPos.z + (Math.random()-0.5)*18,
+        0.25+Math.random()*0.3, 0.05, (Math.random()-0.5)*0.2,
+        3.5+Math.random()*2.5, -0.01, 0xfff3c4);
+    }
+    // exhaust wisps behind moving bikes near Mama
+    pExhaustT -= dt;
+    if(pExhaustT <= 0){
+      pExhaustT = 0.14;
+      for(var bi=0; bi<bikes.length; bi++){
+        var b = bikes[bi];
+        if(b.stopped || b.fadeOut) continue;
+        var bp = b.group.position;
+        if(sgPos && Math.abs(bp.x-sgPos.x) > 26) continue;
+        var back = b.axis==='ns' ? {x:0,z:-Math.sign(b.curSpeed||1)} : {x:-Math.sign(b.curSpeed||1),z:0};
+        spawnParticle(bp.x + back.x*1.1, 0.35, bp.z + back.z*1.1,
+          back.x*0.7, 0.55, back.z*0.7, 0.9, -0.25, 0xb9c0c4);
+      }
+    }
+    // speed streaks: motion-blur fake when Mama runs fast
+    pStreakT -= dt;
+    if(sgPos && Math.abs(sgSpeed) > 8 && pStreakT <= 0){
+      pStreakT = 0.05;
+      var fx2 = Math.sin(sgAngle), fz2 = Math.cos(sgAngle);
+      var side = Math.random() < 0.5 ? -1 : 1;
+      spawnParticle(sgPos.x - fz2*side*1.6 + fx2*2.5, 0.7+Math.random()*1.3,
+        sgPos.z + fx2*side*1.6 + fz2*2.5,
+        -fx2*7, 0, -fz2*7, 0.32, 0, 0xffffff);
+    }
+    for(var i=0;i<MAXP;i++){
+      if(pLife[i] <= 0) continue;
+      pLife[i] -= dt;
+      if(pLife[i] <= 0){ pPos[i*3+1] = -50; continue; }
+      pVel[i*3+1] -= pGrav[i]*dt;
+      var drag = 1 - 0.6*dt;
+      pVel[i*3] *= drag; pVel[i*3+2] *= drag;
+      pPos[i*3] += pVel[i*3]*dt;
+      pPos[i*3+1] += pVel[i*3+1]*dt;
+      pPos[i*3+2] += pVel[i*3+2]*dt;
+      if(pPos[i*3+1] < 0.08) pPos[i*3+1] = 0.08;
+    }
+    pGeo.attributes.position.needsUpdate = true;
+    pGeo.attributes.color.needsUpdate = true;
+  }
+
+  // ----- v45 VOLUMETRIC LIGHT (fake god-ray shafts) -----
+  // Real volumetric pass is too heavy / no composer. A few additive
+  // gradient planes aligned with the sun direction through the metro
+  // pillars and trees, very low opacity, fade by camera yaw.
+  function addLightShafts(){
+    var shafts = [];
+    var sunDir = new THREE.Vector3(18,30,12).normalize();
+    var q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0), sunDir);
+    var shaftMat = new THREE.MeshBasicMaterial({ map:aoStripMaterial().map,
+      transparent:true, opacity:0.05, depthWrite:false, side:THREE.DoubleSide,
+      blending:THREE.AdditiveBlending, color:0xfff0bc, fog:false });
+    var spots = [];
+    for(var mx=-64; mx<=64; mx+=16) spots.push([mx+3, -13.6]);
+    [[-30,9.2],[6,9.2],[42,9.2],[-52,-9.2],[22,-9.2]].forEach(function(sp){ spots.push(sp); });
+    var shaftIM = instanced(new THREE.PlaneGeometry(3.4, 17), shaftMat,
+      spots.map(function(sp){ return { x:sp[0], y:5.2, z:sp[1],
+        rx:0.64, ry:0.98, order:'YXZ' }; }), scene3, false, false);
+    if(shaftIM){ shaftIM.renderOrder = 5; shafts.push(shaftIM); }
+    scene3.userData.shafts = shafts;
+    scene3.userData.shaftMat = shaftMat;
+  }
+
+
+  // ----- v45 NOISE DISPLACEMENT + PROCEDURAL MODELING + FOLIAGE + WATER --
+  // Vertex displacement precomputed at build (never per-frame): hash of
+  // the rounded vertex position, so duplicated vertices move together
+  // and the mesh stays watertight. Collision data untouched.
+  function displaceGeo(geoD, amt, seed){
+    var pos = geoD.attributes.position;
+    for(var i=0;i<pos.count;i++){
+      var x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      var h = Math.sin(x*12.9898 + y*78.233 + z*37.719 + seed) * 43758.5453;
+      var n = (h - Math.floor(h)) * 2 - 1;
+      var len = Math.sqrt(x*x+y*y+z*z) || 1;
+      var d = 1 + n * amt;
+      pos.setXYZ(i, x*d, y*d, z*d);
+    }
+    geoD.computeVertexNormals();
+    return geoD;
+  }
+  var windUniform = { value: 0 };
+  function windSway(material, strength){
+    material.onBeforeCompile = function(sh){
+      sh.uniforms.uWindTime = windUniform;
+      sh.vertexShader = 'uniform float uWindTime;\n' + sh.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n' +
+        '#ifdef USE_INSTANCING\n' +
+        'float wPh = instanceMatrix[3][0] * 0.7 + instanceMatrix[3][2] * 1.1;\n' +
+        '#else\nfloat wPh = 0.0;\n#endif\n' +
+        'transformed.x += sin(uWindTime * 1.8 + wPh) * ' + strength.toFixed(3) + ' * max(transformed.y, 0.0);');
+    };
+    return material;
+  }
+  function addFoliageAndWater(){
+    // instanced grass tufts along footpath edges + building bases
+    var tufts = [], bushes = [], rocks = [];
+    var seed = 424242;
+    function rnd(){ seed = (seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }
+    for(var x=-108; x<=108; x+=2.4){
+      [-11.9, 11.9].forEach(function(z){
+        if(rnd() < 0.25) return;
+        if(Math.abs(x-MOR_X) < 7 || Math.abs(x-MOR2_X) < 7) return;
+        tufts.push({ x:x+(rnd()-0.5)*1.6, y:0.16, z:z+(rnd()-0.5)*0.5,
+          ry:rnd()*Math.PI, sx:0.7+rnd()*0.6, sy:0.55+rnd()*0.7, sz:0.7+rnd()*0.6,
+          color:[0x4a8a3f,0x5da34a,0x3e7d3a,0x6fae4e][Math.floor(rnd()*4)] });
+      });
+      if(rnd() < 0.30){
+        var bz = rnd() < 0.5 ? -11.7 : 11.7;
+        if(Math.abs(x-MOR_X) > 8 && Math.abs(x-MOR2_X) > 8)
+          bushes.push({ x:x, y:0.42, z:bz, ry:rnd()*Math.PI*2,
+            sx:0.8+rnd()*0.8, sy:0.6+rnd()*0.5, sz:0.8+rnd()*0.8,
+            color:[0x35703a,0x3e7d3a,0x2f6334][Math.floor(rnd()*3)] });
+      }
+      if(rnd() < 0.22){
+        rocks.push({ x:x+(rnd()-0.5)*2, y:0.10, z:(rnd()<0.5?-6.2:6.2)+(rnd()-0.5)*0.4,
+          ry:rnd()*Math.PI*2, sx:0.5+rnd(), sy:0.4+rnd()*0.6, sz:0.5+rnd(),
+          color:[0x8a9199,0x7a7f85,0x9aa0a6][Math.floor(rnd()*3)] });
+      }
+    }
+    var tuftMat = windSway(new THREE.MeshStandardMaterial({
+      color:0xffffff, roughness:1, emissive:0x2e6b24, emissiveIntensity:0.15 }), 0.10);
+    instanced(new THREE.ConeGeometry(0.16, 0.42, 6), tuftMat, tufts, scene3, false);
+    var bushMat = windSway(new THREE.MeshStandardMaterial({
+      color:0xffffff, roughness:1, emissive:0x2e6b24, emissiveIntensity:0.18 }), 0.03);
+    instanced(displaceGeo(new THREE.IcosahedronGeometry(0.55, 1), 0.22, 7),
+      bushMat, bushes, scene3, true);
+    instanced(displaceGeo(new THREE.DodecahedronGeometry(0.16, 0), 0.35, 13),
+      new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.95 }), rocks, scene3, false);
+    // ----- water puddles: sky-reflecting, animated ripple normal -----
+    var wcv = document.createElement('canvas'); wcv.width = wcv.height = 128;
+    var wg = wcv.getContext('2d');
+    wg.fillStyle = 'rgb(128,128,255)'; wg.fillRect(0,0,128,128);
+    for(var ri=0; ri<26; ri++){
+      var rx2 = rnd()*128, ry2 = rnd()*128, rr2 = 6+rnd()*20;
+      var rg = wg.createRadialGradient(rx2,ry2,1,rx2,ry2,rr2);
+      rg.addColorStop(0,'rgba(150,170,255,0.55)');
+      rg.addColorStop(0.7,'rgba(110,110,255,0.25)');
+      rg.addColorStop(1,'rgba(128,128,255,0)');
+      wg.fillStyle = rg; wg.beginPath(); wg.arc(rx2,ry2,rr2,0,Math.PI*2); wg.fill();
+    }
+    var wTex = new THREE.CanvasTexture(wcv);
+    wTex.wrapS = wTex.wrapT = THREE.RepeatWrapping;
+    var puddleMat = new THREE.MeshStandardMaterial({
+      color:0xbfe2f2, roughness:0.04, metalness:0.05, transparent:true, opacity:0.78,
+      normalMap:wTex, normalScale:new THREE.Vector2(0.35,0.35),
+      envMapIntensity:1.8, polygonOffset:true, polygonOffsetFactor:-2 });
+    scene3.userData.puddleMat = puddleMat;
+    var puddleIM = instanced(new THREE.CircleGeometry(1, 22), puddleMat,
+      [[-18,4.9,1.5,0.75],[9,-4.9,1.9,0.85],[34,4.8,1.3,0.65],[-46,-4.8,1.7,0.8],
+       [58,4.9,1.4,0.7],[-74,4.8,1.8,0.8],[84,-4.9,1.5,0.72],[-96,-4.8,1.3,0.62],
+       [20,8.9,1.1,0.6],[-34,-8.9,1.2,0.62]].map(function(pd){
+        return { x:pd[0], y:Math.abs(pd[1]) > 6 ? 0.145 : 0.092, z:pd[1],
+          sx:pd[2], sy:pd[3], rx:-Math.PI/2 };
+      }), scene3, false, true);
+    if(puddleIM) puddleIM.renderOrder = 2;
+  }
+
+
+  // ----- v45 DYNAMIC LIGHT flash + FRACTURE (fake, pooled) -----
+  function flashAt(x, z, color, power){
+    if(!scene3 || !scene3.userData.flashLight) return;
+    var fl = scene3.userData.flashLight;
+    fl.position.set(x, 2.4, z); fl.color.setHex(color); fl.intensity = power;
+  }
+  // Breakable clay pots: incidental only, no score. Hard bump splits a
+  // pot into pooled tetra chunks (gravity/bounce/spin), collider off
+  // while broken, pot respawns after a few seconds.
+  var breakables = [], chunkPool = [];
+  function addBreakablePots(){
+    var potGeo = new THREE.CylinderGeometry(0.30, 0.20, 0.52, 10);
+    var rimGeo = new THREE.CylinderGeometry(0.34, 0.32, 0.10, 10);
+    [[-7.5,8.9],[7.5,-8.9],[14,8.9],[-15,-8.9],[40,8.9],[-44,-8.9]].forEach(function(pp, idx){
+      var pot = new THREE.Group();
+      var body = new THREE.Mesh(potGeo, mat(0xb5533c, 0.85)); body.position.y = 0.26; pot.add(body);
+      var rim = new THREE.Mesh(rimGeo, mat(0xa34a34, 0.85)); rim.position.y = 0.55; pot.add(rim);
+      var plant = new THREE.Mesh(displaceGeo(new THREE.IcosahedronGeometry(0.30, 1), 0.25, idx+21),
+        mat(0x3e7d3a, 1)); plant.position.y = 0.82; pot.add(plant);
+      pot.traverse(function(o){ if(o.isMesh) o.castShadow = true; });
+      pot.position.set(pp[0], 0.12, pp[1]);
+      scene3.add(pot);
+      addCircleCollider(pp[0], pp[1], 0.42);
+      breakables.push({ group:pot, x:pp[0], z:pp[1], broken:false, respawnT:0,
+        collider:colliders[colliders.length-1] });
+    });
+    var chunkGeo = new THREE.TetrahedronGeometry(0.13);
+    for(var ci=0; ci<48; ci++){
+      var ch = new THREE.Mesh(chunkGeo, mat(ci % 3 === 0 ? 0x3e7d3a : 0xb5533c, 0.9));
+      ch.visible = false; scene3.add(ch);
+      chunkPool.push({ mesh:ch, vx:0, vy:0, vz:0, rx:0, rz:0, life:0 });
+    }
+  }
+  function breakPot(bp){
+    bp.broken = true; bp.respawnT = 9;
+    bp.group.visible = false;
+    if(bp.collider) bp.collider.off = true;
+    var spawned = 0;
+    for(var i=0;i<chunkPool.length && spawned<9;i++){
+      var c = chunkPool[i];
+      if(c.life > 0) continue;
+      spawned++;
+      c.life = 1.5 + Math.random()*0.7;
+      c.mesh.visible = true;
+      c.mesh.position.set(bp.x + (Math.random()-0.5)*0.3, 0.45, bp.z + (Math.random()-0.5)*0.3);
+      c.mesh.scale.setScalar(0.8 + Math.random()*0.9);
+      var a = Math.random()*Math.PI*2, sp = 1 + Math.random()*2.2;
+      c.vx = Math.cos(a)*sp; c.vz = Math.sin(a)*sp; c.vy = 2.2 + Math.random()*2;
+      c.rx = (Math.random()-0.5)*9; c.rz = (Math.random()-0.5)*9;
+    }
+    burst(bp.x, 0.6, bp.z, 10, [0xb5533c,0xd98a6a,0x3e7d3a], 1.2, 1.6, 0.7, 3.0);
+  }
+  function updateFracture(dt){
+    for(var i=0;i<breakables.length;i++){
+      var bp = breakables[i];
+      if(bp.broken){
+        bp.respawnT -= dt;
+        if(bp.respawnT <= 0){
+          bp.broken = false; bp.group.visible = true;
+          if(bp.collider) bp.collider.off = false;
+        }
+      } else if(sgPos && Math.abs(sgSpeed) > 5.5){
+        var dx = sgPos.x - bp.x, dz = sgPos.z - bp.z;
+        if(dx*dx + dz*dz < 0.62) breakPot(bp);
+      }
+    }
+    for(var j=0;j<chunkPool.length;j++){
+      var c = chunkPool[j];
+      if(c.life <= 0) continue;
+      c.life -= dt;
+      if(c.life <= 0){ c.mesh.visible = false; continue; }
+      c.vy -= 9.8*dt;
+      c.mesh.position.x += c.vx*dt;
+      c.mesh.position.y += c.vy*dt;
+      c.mesh.position.z += c.vz*dt;
+      if(c.mesh.position.y < 0.16){ c.mesh.position.y = 0.16; c.vy *= -0.42; c.vx *= 0.7; c.vz *= 0.7; }
+      c.mesh.rotation.x += c.rx*dt;
+      c.mesh.rotation.z += c.rz*dt;
+      if(c.life < 0.35) c.mesh.scale.multiplyScalar(Math.max(0, 1 - dt*3));
+    }
   }
 
   function buildingTexture(base, lit){
@@ -2167,18 +2643,59 @@
     if(signTexture) signTexture.needsUpdate = true;
   }
 
+
+  // ----- v45 INVERSE KINEMATICS: analytic 2-bone solver -----
+  // Root segment points along -Y (length L1), mid joint group sits at
+  // (0,-L1,0) in root space, second segment along -Y (length L2).
+  // solveIK orients both so the end effector reaches target (in the
+  // root's PARENT space), elbow/knee bending toward poleDir. Clamped
+  // reach = no hyperextension, pole = no flipping. Cost: a few vector
+  // ops per limb per frame.
+  var _ikT = null, _ikDir = null, _ikPole = null, _ikElbow = null, _ikQ = null, _ikDown = null;
+  function solveIK(root, mid, L1, L2, tx, ty, tz, poleX, poleY, poleZ){
+    if(!_ikT){ _ikT = new THREE.Vector3(); _ikDir = new THREE.Vector3();
+      _ikPole = new THREE.Vector3(); _ikElbow = new THREE.Vector3();
+      _ikQ = new THREE.Quaternion(); _ikDown = new THREE.Vector3(0,-1,0); }
+    _ikT.set(tx - root.position.x, ty - root.position.y, tz - root.position.z);
+    var d = _ikT.length();
+    var maxD = L1 + L2 - 0.001, minD = Math.abs(L1 - L2) + 0.02;
+    if(d > maxD){ _ikT.multiplyScalar(maxD / d); d = maxD; }
+    if(d < minD){ _ikT.multiplyScalar(minD / (d || 0.001)); d = minD; }
+    _ikDir.copy(_ikT).normalize();
+    var a = (L1*L1 - L2*L2 + d*d) / (2*d);
+    var h = Math.sqrt(Math.max(0, L1*L1 - a*a));
+    _ikPole.set(poleX, poleY, poleZ);
+    _ikPole.addScaledVector(_ikDir, -_ikPole.dot(_ikDir));
+    if(_ikPole.lengthSq() < 0.0001) _ikPole.set(0,0,1);
+    _ikPole.normalize();
+    _ikElbow.copy(_ikDir).multiplyScalar(a).addScaledVector(_ikPole, h);
+    root.quaternion.setFromUnitVectors(_ikDown, _ikElbow.clone().normalize());
+    _ikDir.copy(_ikT).sub(_ikElbow).normalize();
+    _ikQ.setFromUnitVectors(_ikDown, _ikDir);
+    mid.quaternion.copy(root.quaternion).invert().multiply(_ikQ);
+  }
+  // build a 2-segment limb: returns {root, mid}
+  function limb(parent, x, y, z, w1, L1, w2, L2, material){
+    var root = new THREE.Group(); root.position.set(x, y, z); parent.add(root);
+    var upper = new THREE.Mesh(new THREE.BoxGeometry(w1, L1, w1), material);
+    upper.position.y = -L1/2; root.add(upper);
+    var mid = new THREE.Group(); mid.position.y = -L1; root.add(mid);
+    var lower = new THREE.Mesh(new THREE.BoxGeometry(w2, L2, w2), material);
+    lower.position.y = -L2/2; mid.add(lower);
+    return { root:root, mid:mid };
+  }
+
   function buildSergeant(){
+    // v45 fake SSS on skin: warm back-light tint (shared material)
+    var _skinM = mat(0xb07a45, 0.6); _skinM.emissive.setHex(0x4a2110); _skinM.emissiveIntensity = 0.35;
     var g = new THREE.Group();
     var navy = 0x1e3a5f, navyDark = 0x162c4a, skin = 0xb07a45, hiVis = 0xc6e11a;
-    // legs with pivot at hip so the walk swing looks natural
-    var legGeo = new THREE.BoxGeometry(0.17, 0.54, 0.21);
-    legGeo.translate(0, -0.27, 0);
-    var legL = new THREE.Mesh(legGeo, mat(navyDark)); legL.position.set(-0.13, 0.58, 0);
-    var legR = new THREE.Mesh(legGeo, mat(navyDark)); legR.position.set( 0.13, 0.58, 0);
-    g.add(legL); g.add(legR);
-    // shoes + white socks line
-    box(0.2, 0.09, 0.32, 0x111111, -0.13, 0.05, 0.05, g);
-    box(0.2, 0.09, 0.32, 0x111111,  0.13, 0.05, 0.05, g);
+    // v45 IK legs: thigh + shin with knee joint, shoes on the shin end
+    var legLi = limb(g, -0.13, 0.58, 0, 0.18, 0.30, 0.15, 0.28, mat(navyDark));
+    var legRi = limb(g,  0.13, 0.58, 0, 0.18, 0.30, 0.15, 0.28, mat(navyDark));
+    var legL = legLi.root, legR = legRi.root;
+    box(0.2, 0.09, 0.32, 0x111111, 0, -0.30, 0.05, legLi.mid);
+    box(0.2, 0.09, 0.32, 0x111111, 0, -0.30, 0.05, legRi.mid);
     // torso: uniform shirt
     box(0.64, 0.74, 0.38, navy, 0, 0.95, 0, g, 0.7);
     // hi-vis vest panels (front + reflective silver stripes) — reads instantly as traffic police
@@ -2195,17 +2712,16 @@
     box(0.20, 0.05, 0.10, 0xffc61a, -0.34, 1.30, 0, g, 0.5);
     box(0.20, 0.05, 0.10, 0xffc61a,  0.34, 1.30, 0, g, 0.5);
     // arms with skin hands; right arm carries the whistle hand position
-    var armGeo = new THREE.BoxGeometry(0.15, 0.58, 0.17);
-    armGeo.translate(0, -0.24, 0);
-    var armL = new THREE.Mesh(armGeo, mat(navy, 0.7)); armL.position.set(-0.41, 1.26, 0);
-    var armR = new THREE.Mesh(armGeo, mat(navy, 0.7)); armR.position.set( 0.41, 1.26, 0);
-    g.add(armL); g.add(armR);
+    // v45 IK arms: upper arm + forearm with elbow joint
+    var armLi = limb(g, -0.41, 1.26, 0, 0.16, 0.30, 0.13, 0.30, mat(navy, 0.7));
+    var armRi = limb(g,  0.41, 1.26, 0, 0.16, 0.30, 0.13, 0.30, mat(navy, 0.7));
+    var armL = armLi.root, armR = armRi.root;
     var handGeo = new THREE.SphereGeometry(0.075, 10, 8);
-    var handL = new THREE.Mesh(handGeo, mat(skin, 0.6)); handL.position.set(0, -0.52, 0); armL.add(handL);
-    var handR = new THREE.Mesh(handGeo, mat(skin, 0.6)); handR.position.set(0, -0.52, 0); armR.add(handR);
+    var handL = new THREE.Mesh(handGeo, mat(skin, 0.6)); handL.position.set(0, -0.32, 0); armLi.mid.add(handL);
+    var handR = new THREE.Mesh(handGeo, mat(skin, 0.6)); handR.position.set(0, -0.32, 0); armRi.mid.add(handR);
     // baton in left hand + radio on right shoulder
     var baton = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.42, 8), mat(0x222222, 0.5));
-    baton.rotation.z = 0.5; baton.position.set(0, -0.58, 0.08); armL.add(baton);
+    baton.rotation.z = 0.5; baton.position.set(0, -0.36, 0.08); armLi.mid.add(baton);
     box(0.10, 0.16, 0.06, 0x111111, 0.38, 1.24, 0.16, g, 0.5);
     // head + ears + peaked cap with badge (designed character, not a plain ball)
     var head = new THREE.Mesh(new THREE.SphereGeometry(0.215, 20, 16), mat(skin, 0.6));
@@ -2236,14 +2752,18 @@
     var rangeRing = new THREE.Mesh(new THREE.RingGeometry(CATCH_RANGE - 0.14, CATCH_RANGE, 48),
       new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0.30, side:THREE.DoubleSide, depthWrite:false }));
     rangeRing.rotation.x = -Math.PI/2; rangeRing.position.y = 0.03; g.add(rangeRing);
+    contactDisc(g, 0, 1.45, 1.45); // v45 AO grounding under Mama
     g.traverse(function(o){ if(o.isMesh) o.castShadow = true; });
     rangeRing.castShadow = false; ring.castShadow = false;
-    return { group:g, legL:legL, legR:legR, armL:armL, armR:armR, rangeRing:rangeRing };
+    g.children.forEach(function(o){ if(o.material === aoMaterial()) o.castShadow = false; });
+    return { group:g, legL:legL, legR:legR, shinL:legLi.mid, shinR:legRi.mid,
+      armL:armL, armR:armR, foreL:armLi.mid, foreR:armRi.mid, rangeRing:rangeRing };
   }
 
   function buildBikeMesh(color, hasHelmet, riders){
     riders = riders || 1;
     var g = new THREE.Group();
+    contactDisc(g, riders >= 3 ? -0.35 : -0.1, riders >= 3 ? 3.6 : 3.0, 1.2); // v45 AO under bike
     var dark = mat(0x171717, 0.55, 0.2);
     var chrome = mat(0xb8bec6, 0.3, 0.85);
     // wheels: tyre + lighter rim + hub so they read as real wheels, not discs
@@ -2270,6 +2790,10 @@
     // fuel tank: rounded (scaled sphere) so it looks moulded, not a box
     var tank = new THREE.Mesh(new THREE.SphereGeometry(0.30, 14, 10), bodyM);
     tank.scale.set(1.15, 0.62, 0.72); tank.position.set(0.18, 0.72, 0); tank.castShadow = true; g.add(tank);
+    var tankCap = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 10), chrome);
+    tankCap.position.set(0.22, 0.90, 0); g.add(tankCap);             // v45 tank cap
+    box(0.44, 0.20, 0.30, color, -0.28, 0.52, 0, g, 0.4);            // side panel
+    box(0.70, 0.10, 0.05, 0x2b2f33, -0.42, 0.34, -0.14, g, 0.5);     // chain cover
     box(0.52, 0.10, 0.30, 0x171717, -0.38, 0.76, 0, g, 0.6);        // seat
     if(riders >= 2) box(0.60, 0.10, 0.30, 0x171717, -0.92, 0.76, 0, g, 0.6); // longer seat for passengers
     if(riders >= 3) box(0.60, 0.10, 0.30, 0x171717, -1.56, 0.76, 0, g, 0.6);
@@ -2286,6 +2810,9 @@
       fork.rotation.z = -0.32;
     });
     box(0.07, 0.07, 0.56, 0x171717, 0.90, 0.92, 0, g, 0.5);        // handlebar
+    [-0.26, 0.26].forEach(function(gz){ box(0.09, 0.09, 0.14, 0x2b2f33, 0.90, 0.92, gz, g, 0.7); }); // grips
+    var lampShell = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.10, 12), chrome);
+    lampShell.rotation.z = Math.PI/2; lampShell.position.set(0.90, 0.80, 0); g.add(lampShell); // headlamp housing
     [-0.30, 0.30].forEach(function(mz){
       var stalk = box(0.03, 0.16, 0.03, 0x171717, 0.90, 1.02, mz, g, 0.5);
       stalk.rotation.x = mz > 0 ? -0.3 : 0.3;
@@ -2297,18 +2824,23 @@
     lamp.position.set(0.94, 0.80, 0); g.add(lamp);
     var lampGlow = glowSprite(0xffdf6b, 0.55, 0.35); // v44 headlight bloom
     lampGlow.position.set(0.98, 0.80, 0); g.add(lampGlow);
-    box(0.06, 0.09, 0.16, 0xd92d20, riders>=3 ? -1.88 : (riders>=2 ? -1.20 : -0.80), 0.72, 0, g, 0.4);       // tail light
+    var brakeMat = new THREE.MeshStandardMaterial({ color:0xd92d20, emissive:0xff2d1e, emissiveIntensity:0.25, roughness:0.4 });
+    var tailLamp = box(0.06, 0.09, 0.16, 0xd92d20, riders>=3 ? -1.88 : (riders>=2 ? -1.20 : -0.80), 0.72, 0, g, 0.4);       // tail light
+    tailLamp.material = brakeMat;
     box(0.03, 0.18, 0.30, 0xffffff, riders>=3 ? -1.92 : (riders>=2 ? -1.24 : -0.84), 0.48, 0, g, 0.5);       // number plate
     // rider (shirt colour varies bike to bike) — leaning forward, arms to bars, legs bent
     var shirt = SHIRTS[Math.floor(Math.random()*SHIRTS.length)];
     var torso = box(0.36, 0.54, 0.32, shirt, -0.16, 1.08, 0, g, 0.8);
     torso.rotation.z = 0.22;
+    // v45 IK: rider hands ON the handlebar grips, feet ON the pegs
     [-0.17, 0.17].forEach(function(az){
-      var arm = box(0.11, 0.52, 0.11, shirt, 0.22, 1.08, az, g, 0.7);
-      arm.rotation.z = -0.95; arm.rotation.y = az > 0 ? -0.15 : 0.15;
-      var leg = box(0.13, 0.46, 0.14, 0x263238, -0.28, 0.62, az * 0.75, g, 0.8);
-      leg.rotation.x = az > 0 ? 0.45 : -0.45; leg.rotation.z = 0.25;
+      var armI = limb(g, 0.02, 1.30, az, 0.12, 0.34, 0.10, 0.34, mat(shirt, 0.7));
+      solveIK(armI.root, armI.mid, 0.34, 0.34, 0.90, 0.94, az * 1.45, 0, -1, az > 0 ? 0.6 : -0.6);
+      var legI = limb(g, -0.30, 0.88, az * 0.8, 0.14, 0.36, 0.12, 0.36, mat(0x263238, 0.8));
+      solveIK(legI.root, legI.mid, 0.36, 0.36, 0.02, 0.40, az * 1.35, 1, 0.2, az > 0 ? 0.5 : -0.5);
+      box(0.16, 0.05, 0.09, 0x111111, 0.05, 0.37, az * 1.35, g, 0.6); // shoe on peg
     });
+    box(0.05, 0.04, 0.52, 0x3a3f44, 0.02, 0.36, 0, g, 0.5); // foot-peg bar
     var head = new THREE.Mesh(geo('riderHead', function(){ return new THREE.SphereGeometry(0.23, 20, 16); }), mat(0xe8b07a, 0.55));
     head.position.set(-0.02, 1.54, 0); head.scale.set(1,1.05,1); head.castShadow = true; g.add(head);
     if(hasHelmet){
@@ -2401,8 +2933,8 @@
     // helmet vs black hair — is now the only clue, for every bike alike.
     marker.visible = false;
     g.add(marker);
-    g.traverse(function(o){ if(o.isMesh && o !== hit) o.castShadow = true; });
-    return { group:g, hit:hit, marker:marker };
+    g.traverse(function(o){ if(o.isMesh && o !== hit && o.material !== aoMaterial()) o.castShadow = true; });
+    return { group:g, hit:hit, marker:marker, brakeMat:brakeMat };
   }
 
   function initGL(){
@@ -2417,7 +2949,7 @@
     // phone-smooth: cap pixel ratio + smaller shadow map on touch devices
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_COARSE ? 1.3 : 1.75));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap; // v45 soft shadows
     // v43: on touch devices re-render the shadow map every 2nd frame —
     // the sun follows Mama so it cannot be frozen, but a one-frame-old
     // shadow is invisible and the shadow pass is a big slice of a cheap
@@ -2445,10 +2977,14 @@
     sun.castShadow = true;
     var shadowSize = IS_COARSE ? 1024 : 2048;
     sun.shadow.mapSize.set(shadowSize, shadowSize);
-    sun.shadow.camera.left = -30; sun.shadow.camera.right = 30;
-    sun.shadow.camera.top = 30; sun.shadow.camera.bottom = -30;
-    sun.shadow.camera.far = 90;
-    sun.shadow.bias = -0.0004;
+    // v45: tighter shadow camera = sharper texels where play happens;
+    // normalBias kills acne on the PBR ground without peter-panning
+    sun.shadow.camera.left = -26; sun.shadow.camera.right = 26;
+    sun.shadow.camera.top = 26; sun.shadow.camera.bottom = -26;
+    sun.shadow.camera.near = 4; sun.shadow.camera.far = 80;
+    sun.shadow.bias = -0.0003;
+    sun.shadow.normalBias = 0.025;
+    sun.shadow.radius = 4;
     scene3.add(sun);
     scene3.userData.sun = sun;
     var fill = new THREE.DirectionalLight(0xcfe8ff, 0.35);
@@ -2537,11 +3073,16 @@
       var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.6, 8), mat(0x222222, 0.5, 0.5));
       pole.position.y = 1.8; pole.castShadow = true; grp.add(pole);
       box(0.42, 1.05, 0.30, 0x171717, 0, 3.55, 0, grp, 0.5);
+      box(0.50, 1.13, 0.06, 0x22262a, 0, 3.55, -0.16, grp, 0.5);   // v45 back plate
+      var tlBase = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 0.22, 10), mat(0x2b2f33, 0.5, 0.4));
+      tlBase.position.y = 0.11; grp.add(tlBase);                   // base plinth
       var lamps = [];
       [[0xd92d20, 3.85],[0xffc61a, 3.55],[0x22c55e, 3.25]].forEach(function(lampDef){
         var tl = new THREE.Mesh(new THREE.SphereGeometry(0.10, 10, 8),
           new THREE.MeshStandardMaterial({ color:lampDef[0], emissive:lampDef[0], emissiveIntensity:0.12 }));
         tl.position.set(0, lampDef[1], 0.17); grp.add(tl);
+        var visor = box(0.30, 0.05, 0.26, 0x171717, 0, lampDef[1] + 0.13, 0.24, grp, 0.5); // v45 lamp visor
+        visor.rotation.x = 0.35;
         var halo = glowSprite(lampDef[0], 0.85, 0.0); // v44 emissive bloom halo
         halo.position.set(0, lampDef[1], 0.24); grp.add(halo);
         tl.userData.halo = halo;
@@ -2574,15 +3115,32 @@
     // ----- simple parked cars + a rickshaw: extra 3D life without heavy cost -----
     function parkedCar(x, z, color, rotY){
       var car = new THREE.Group();
-      box(2.9, 0.55, 1.35, color, 0, 0.55, 0, car, 0.4);
-      box(1.6, 0.5, 1.2, color, -0.1, 1.05, 0, car, 0.4);
-      box(1.45, 0.42, 1.22, 0x9fd8ef, -0.1, 1.06, 0, car, 0.15);
+      // v45 hard-surface: shaped body — lower skirt, sloped hood, cabin,
+      // bumpers, grille, mirrors, door lines, handles, plate, hubcaps
+      box(2.9, 0.42, 1.35, color, 0, 0.48, 0, car, 0.35);
+      box(2.94, 0.16, 1.38, 0x22262a, 0, 0.24, 0, car, 0.6);            // skirt
+      var hood = box(0.95, 0.10, 1.24, color, 1.02, 0.76, 0, car, 0.35);
+      hood.rotation.z = -0.14;                                          // sloped hood
+      box(1.6, 0.5, 1.2, color, -0.18, 1.02, 0, car, 0.35);            // cabin
+      box(1.44, 0.40, 1.24, 0x9fd8ef, -0.18, 1.04, 0, car, 0.12);      // glass band
+      box(0.22, 0.22, 1.40, 0x2b2f33, 1.52, 0.38, 0, car, 0.5);        // front bumper
+      box(0.22, 0.22, 1.40, 0x2b2f33, -1.52, 0.38, 0, car, 0.5);       // rear bumper
+      box(0.06, 0.20, 0.80, 0x171717, 1.50, 0.60, 0, car, 0.4);        // grille
+      box(0.05, 0.18, 0.52, 0xffffff, -1.64, 0.42, 0, car, 0.5);       // number plate
+      [-0.69, 0.69].forEach(function(sz){
+        box(0.92, 0.03, 0.02, 0x1c1f22, -0.17, 0.74, sz, car, 0.6);    // door shut line
+        var mir2 = box(0.06, 0.16, 0.22, color, 0.62, 0.98, sz * 1.08, car, 0.35); // mirror
+      });
       [[-1.0,-0.68],[1.0,-0.68],[-1.0,0.68],[1.0,0.68]].forEach(function(wp){
         var w = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.14, 14), mat(0x171717, 0.6));
         w.rotation.x = Math.PI/2; w.position.set(wp[0], 0.30, wp[1]); car.add(w);
+        var hub2 = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.16, 10), mat(0xb8bec6, 0.3, 0.8));
+        hub2.rotation.x = Math.PI/2; hub2.position.set(wp[0], 0.30, wp[1]); car.add(hub2);
       });
-      box(0.08, 0.16, 0.5, 0xfff3b0, 1.46, 0.62, -0.35, car, 0.3);
-      box(0.08, 0.16, 0.5, 0xfff3b0, 1.46, 0.62, 0.35, car, 0.3);
+      box(0.08, 0.16, 0.42, 0xfff3b0, 1.50, 0.62, -0.42, car, 0.25);
+      box(0.08, 0.16, 0.42, 0xfff3b0, 1.50, 0.62, 0.42, car, 0.25);
+      box(0.08, 0.14, 0.42, 0xd92d20, -1.50, 0.62, -0.42, car, 0.3);
+      box(0.08, 0.14, 0.42, 0xd92d20, -1.50, 0.62, 0.42, car, 0.3);
       car.traverse(function(o){ if(o.isMesh) o.castShadow = true; });
       car.position.set(x, 0, z); car.rotation.y = rotY || 0;
       scene3.add(car);
@@ -2617,6 +3175,9 @@
     rickshaw(26, -8.9, Math.PI + 0.15); // extra parked rickshaw on the north footpath
     rickshaw(94, -8.9, Math.PI - 0.2); rickshaw(-15.4, -24, Math.PI/2 + 0.2); // far-east + cross-street rickshaws
     // ----- buildings both sides -----
+    // v45 procedural architecture: parapets, roof water tanks, AC units
+    // and balconies collected during the building loops, drawn instanced
+    var archParapet = [], archTank = [], archAC = [], archBalcony = [], archRail = [];
     var bases = ['#e2725b','#2a9d8f','#e9c46a','#457b9d','#bc6c25','#606c38','#8d6e63','#5b8e7d'];
     var litC = '#ffe9a8';
     for(var side=-1; side<=1; side+=2){
@@ -2636,6 +3197,25 @@
           bm.position.set(bx + bw/2, bh/2, side * (12.6 + bd/2));
           bm.castShadow = true; bm.receiveShadow = true;
           scene3.add(bm);
+          var bcx = bx + bw/2;
+          archParapet.push({ x:bcx, y:bh + 0.16, z:side * (12.6 + bd/2),
+            sx:bw + 0.25, sy:0.32, sz:bd + 0.25,
+            color:[0x8a7a68,0x7a6a5c,0x9a8a76][bi % 3] });
+          if(srand() < 0.75) archTank.push({ x:bcx + (srand()-0.5)*bw*0.5,
+            y:bh + 0.72, z:side * (12.6 + bd/2) + (srand()-0.5)*2,
+            sx:0.9+srand()*0.5, sy:0.9+srand()*0.4, sz:0.9+srand()*0.5,
+            color:[0x171717,0x2b2f33,0x175cd3][Math.floor(srand()*3)] });
+          var nAC = 1 + Math.floor(srand()*3);
+          for(var aci=0; aci<nAC; aci++)
+            archAC.push({ x:bcx + (srand()-0.5)*(bw-1.4),
+              y:1.8 + srand()*(bh-2.6), z:side * 12.42, color:0xd9d9d9 });
+          var nBal = Math.floor(srand()*3);
+          for(var bali=0; bali<nBal; bali++){
+            var balX = bcx + (srand()-0.5)*(bw-2.2);
+            var balY = 2.6 + srand()*(bh-3.6);
+            archBalcony.push({ x:balX, y:balY, z:side * 12.25 });
+            archRail.push({ x:balX, y:balY + 0.42, z:side * 11.92 });
+          }
         }
         bx += bw + 1.2; bi++;
       }
@@ -2663,6 +3243,16 @@
         }
       }
     });
+    instanced(new THREE.BoxGeometry(1,1,1),
+      new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.95 }), archParapet, scene3, true);
+    instanced(new THREE.CylinderGeometry(0.55, 0.55, 0.85, 12),
+      new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.6 }), archTank, scene3, true);
+    instanced(new THREE.BoxGeometry(0.58, 0.46, 0.26),
+      new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.55, metalness:0.25 }), archAC, scene3, false);
+    instanced(new THREE.BoxGeometry(1.7, 0.12, 0.75),
+      mat(0xb9b3a4, 0.95), archBalcony, scene3, true);
+    instanced(new THREE.BoxGeometry(1.7, 0.5, 0.05),
+      mat(0x3a3f44, 0.5, 0.5), archRail, scene3, false);
     // shop awnings at street level so buildings feel like Dhaka shops, not plain blocks
     [-14, 8, 34, -70, 64, 92, -96].forEach(function(ax){
       var awn1 = box(4.2, 0.08, 1.4, 0xd92d20, ax, 2.1, -10.6, scene3, 0.6);
@@ -2691,9 +3281,14 @@
       var tex = shopTexture(name, sub, bg, fg);
       var face = new THREE.MeshStandardMaterial({ map:tex, roughness:0.7,
         emissive:0xffffff, emissiveMap:tex, emissiveIntensity:0.16 }); // v44 lit board
+      registerEmissive(face); // v45 per-place emissive grade
       var sideM = mat(0x222222, 0.8);
       var mesh = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.45, 0.14),
         faceSouth ? [sideM, sideM, sideM, sideM, face, sideM] : [sideM, sideM, sideM, sideM, sideM, face]);
+      // v45 hard-surface frame: one dark backing plate, board covers
+      // the middle so only the border shows (1 draw call, not 4)
+      var fb = new THREE.Mesh(new THREE.BoxGeometry(5.42, 1.67, 0.10), mat(0x2b2f33, 0.45, 0.5));
+      fb.position.set(x, 3.05, z + (faceSouth ? -0.045 : 0.045)); scene3.add(fb);
       mesh.position.set(x, 3.05, z);
       if(!faceSouth) mesh.rotation.y = Math.PI;
       mesh.castShadow = false;
@@ -2850,6 +3445,8 @@
       pillarSpots.map(function(px){ return { x:px, y:3.75, z:-14.5 }; }), scene3, true);
     instanced(new THREE.BoxGeometry(2.6, 0.5, 1.6), pbrMat('concrete', 0.9, 2, 1),
       pillarSpots.map(function(px){ return { x:px, y:7.6, z:-14.5 }; }), scene3, false);
+    instanced(new THREE.CylinderGeometry(0.72, 0.85, 0.55, 12), pbrMat('concrete', 0.9, 2, 1),
+      pillarSpots.map(function(px){ return { x:px, y:0.27, z:-14.5 }; }), scene3, true); // v45 pillar plinths
     box(216, 0.7, 2.2, 0x8a9199, 0, 8.15, -14.5, scene3, 0.9).castShadow = false;
     box(216, 0.9, 0.18, 0x175cd3, 0, 8.7, -13.35, scene3, 0.7).castShadow = false;
     // roadside hawker cart + umbrella near the junction (street life)
@@ -2889,9 +3486,18 @@
     instanced(new THREE.CylinderGeometry(0.09, 0.13, 1.1, 7),
       new THREE.MeshStandardMaterial({ color:0xffffff, roughness:1 }),
       treeSpots.map(function(t){ return { x:t.x, y:0.55*t.s, z:t.z, ry:t.ry, sx:t.s, sy:t.s, sz:t.s, color:t.trunk }; }), scene3, true);
-    instanced(new THREE.IcosahedronGeometry(0.85, 0),
-      new THREE.MeshStandardMaterial({ color:0xffffff, roughness:1 }),
+    instanced(displaceGeo(new THREE.IcosahedronGeometry(0.85, 1), 0.20, 3), // v45 noise-displaced canopy
+      // v45 fake SSS: sun-through-leaves emissive translucency
+      new THREE.MeshStandardMaterial({ color:0xffffff, roughness:1, emissive:0x2e6b24, emissiveIntensity:0.22 }),
       treeSpots.map(function(t){ return { x:t.x, y:1.6*t.s, z:t.z, ry:t.ry, sx:t.s, sy:t.s, sz:t.s, color:t.leaf }; }), scene3, true);
+    // v45 procedural modeling: two angled branches per tree, instanced
+    var branchSpots = [];
+    treeSpots.forEach(function(t){
+      branchSpots.push({ x:t.x+0.22*t.s, y:1.15*t.s, z:t.z, rz:-0.7, ry:t.ry, sx:t.s, sy:t.s, sz:t.s, color:t.trunk });
+      branchSpots.push({ x:t.x-0.20*t.s, y:1.25*t.s, z:t.z+0.1, rz:0.75, ry:t.ry+1.2, sx:t.s, sy:t.s, sz:t.s, color:t.trunk });
+    });
+    instanced(new THREE.CylinderGeometry(0.035, 0.055, 0.85, 6),
+      new THREE.MeshStandardMaterial({ color:0xffffff, roughness:1 }), branchSpots, scene3, false);
     // ----- street lights -----
     var lampSpots = [];
     for(var lx=-96; lx<=96; lx+=24){
@@ -2904,7 +3510,7 @@
     instanced(new THREE.CylinderGeometry(0.05, 0.05, 3.4, 6), mat(0x3a3f44, 0.5, 0.6),
       lampSpots.map(function(l){ return { x:l.x, y:1.7, z:l.z }; }), scene3, true);
     instanced(new THREE.SphereGeometry(0.13, 8, 8),
-      new THREE.MeshStandardMaterial({ color:0xfff3b0, emissive:0xffdf6b, emissiveIntensity:1.1 }),
+      registerEmissive(new THREE.MeshStandardMaterial({ color:0xfff3b0, emissive:0xffdf6b, emissiveIntensity:1.1 })),
       lampSpots.map(function(l){ return { x:l.x, y:3.45, z:l.z }; }), scene3, false);
     // v44 bloom halo around every street lamp — one additive instanced sphere set
     instanced(new THREE.SphereGeometry(0.42, 10, 8),
@@ -2956,8 +3562,20 @@
       var bw2 = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.16, 14), mat(0x171717, 0.6));
       bw2.rotation.x = Math.PI/2; bw2.position.set(wp[0], 0.48, wp[1]); bus.add(bw2);
     });
+    contactDisc(bus, 0, 7.6, 2.6); // v45 AO under bus
+    // v45 hard-surface bus: panel lines, vents, mirrors, plate, hubs
+    for(var bpx=-2.4; bpx<=2.4; bpx+=1.2) box(0.05, 1.7, 0.03, 0x1f7a6d, bpx, 1.5, 0.87, bus, 0.5);
+    for(var bvx=0; bvx<4; bvx++) box(0.5, 0.05, 0.03, 0x14524a, -2.7, 0.75 + bvx*0.14, 0.87, bus, 0.6);
+    box(0.3, 0.5, 0.08, 0x171717, 3.3, 1.95, 0.95, bus, 0.4);       // mirror R
+    box(0.3, 0.5, 0.08, 0x171717, 3.3, 1.95, -0.95, bus, 0.4);      // mirror L
+    box(0.06, 0.24, 0.7, 0xffffff, 3.24, 0.75, 0, bus, 0.5);        // plate
+    box(1.8, 0.34, 0.06, 0x0b5c42, 2.2, 2.62, 0.88, bus, 0.5);      // destination board
+    [[-2.3,-0.87],[2.3,-0.87],[-2.3,0.87],[2.3,0.87]].forEach(function(wp){
+      var bh2 = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.18, 10), mat(0xb8bec6, 0.3, 0.8));
+      bh2.rotation.x = Math.PI/2; bh2.position.set(wp[0], 0.48, wp[1]); bus.add(bh2);
+    });
     bus.position.set(-125, 0, -4.6);
-    bus.traverse(function(o){ if(o.isMesh) o.castShadow = true; });
+    bus.traverse(function(o){ if(o.isMesh && o.material !== aoMaterial()) o.castShadow = true; });
     scene3.add(bus);
     scene3.userData.bus = bus;
     // ----- check-post signboard (place name drawn on canvas) -----
@@ -3069,7 +3687,7 @@
     });
     instanced(new THREE.CylinderGeometry(0.42, 0.34, 0.7, 10), mat(0x175cd3, 0.7), bucketSpots, gShah, true);
     instanced(new THREE.SphereGeometry(0.17, 6, 5),
-      new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.7 }), flowerSpots, gShah, false);
+      new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.7, emissive:0x8a3a52, emissiveIntensity:0.16 }), flowerSpots, gShah, false); // v45 petal SSS
     placeGroups.push(gShah);
     // 3 — GULISTAN: market stalls with awnings + crates + a footpath crowd
     var gGul = new THREE.Group();
@@ -3103,6 +3721,29 @@
       scene3.add(pg);
     });
     scene3.userData.placeGroups = placeGroups;
+
+    // ----- v45 AO: contact discs under every solid prop, instanced from
+    // the collider lists (place discs live in their place group, so they
+    // show/hide with the decorations). + building-base and curb strips.
+    aoDiscsFor(colliders, scene3);
+    placeGroups.forEach(function(pg, pgi){ aoDiscsFor(placeColliders[pgi], pg); });
+    aoStrip(scene3, 230, 2.0, 0, 0.135, -11.7, true);   // north building bases
+    aoStrip(scene3, 230, 2.0, 0, 0.135,  11.7, false);  // south building bases
+    aoStrip(scene3, 230, 0.9, 0, 0.09, -6.35, false);   // north curb crevice
+    aoStrip(scene3, 230, 0.9, 0, 0.09,  6.35, true);    // south curb crevice
+    addSkyDome();       // v45 HDRI-style sky + environment light
+    initParticles();    // v45 pooled particles
+    addLightShafts();   // v45 fake volumetric sun shafts
+    addFoliageAndWater(); // v45 instanced foliage + puddles
+    // v45 dynamic lights: exactly 2 pooled point lights, no shadows —
+    // a warm fill that follows Mama and a flash for catch/wrong
+    var mamaLight = new THREE.PointLight(0xffe6b8, 6, 11, 1.8);
+    mamaLight.position.set(0, 3.2, 4.6); scene3.add(mamaLight);
+    scene3.userData.mamaLight = mamaLight;
+    var flashLight = new THREE.PointLight(0xffc61a, 0, 13, 1.6);
+    flashLight.position.set(0, 2.4, 0); scene3.add(flashLight);
+    scene3.userData.flashLight = flashLight;
+    addBreakablePots(); // v45 fracture props
 
     groundReady = true;
     resizeGL();
@@ -3255,6 +3896,7 @@
     var bike = { group:built.group, hit:built.hit, marker:built.marker, x:x, z:(lane===0 ? -2.8 : 2.8), speed:speed, curSpeed:0,
                  dir:dir, axis:'ew', hasHelmet:hasHelmet, riders:riders, stopped:false, id:nextId++, farCooldown:0, fade:1, minDist:9999 };
     built.hit.userData.bike = bike;
+    bike.brakeMat = built.brakeMat; bike.laneOff = 0; bike.laneTarget = 0; bike.overtakeT = 0;
     bikes.push(bike);
     return bike;
   }
@@ -3290,6 +3932,7 @@
     var bike = { group:built.group, hit:built.hit, marker:built.marker, x:laneX, z:z, speed:mag * dirZ, curSpeed:0,
                  dir:dirZ, dirZ:dirZ, axis:'ns', hasHelmet:hasHelmet, riders:riders, stopped:false, id:nextId++, farCooldown:0, fade:1, passedStop:false, minDist:9999 };
     built.hit.userData.bike = bike;
+    bike.brakeMat = built.brakeMat; bike.laneOff = 0; bike.laneTarget = 0; bike.overtakeT = 0;
     bikes.push(bike);
   }
   // ----- the mor light: cross bikes may roll only on green -----
@@ -3415,6 +4058,9 @@
       }
       bike.marker.visible = false;
       spawnMoneyNote(bike.group.position.clone());
+      burst(bike.group.position.x, 1.3, bike.group.position.z, 26,
+        [0xffc61a,0xffe27a,0x7be495,0xffffff], 1.7, 2.6, 0.85, 3.2); // v45 golden catch burst
+      flashAt(bike.group.position.x, bike.group.position.z, 0xffc61a, 42); // v45 dynamic flash
       // tell the player WHY this bike was a catch, so the 2nd rule is learned
       var reason = bike.riders >= 3
         ? (bike.hasHelmet ? '৩ জন এক বাইকে! চালান ৫০০' : 'হেলমেট নেই + ৩ জন! চালান ৫০০')
@@ -3440,6 +4086,9 @@
       }
     } else {
       hearts -= 1; wrong += 1; streak = 0;
+      burst(bike.group.position.x, 1.2, bike.group.position.z, 14,
+        [0xd92d20,0xff8a7a], 0.9, 1.1, 0.6, 1.2); // v45 wrong-whistle red puff
+      flashAt(bike.group.position.x, bike.group.position.z, 0xff4a3a, 30);
       sfxBuzz();
       stopVoiceQueue(); // v33: wrong-whistle line is immediate too
       playVoiceSlot('wrong_helmet');
@@ -3968,11 +4617,27 @@
         sgSwing += (swingTarget - sgSwing) * (1 - Math.exp(-10 * dt));
         var swing = Math.sin(walkPhase) * sgSwing;
         var bob = Math.abs(Math.sin(walkPhase)) * 0.07 * (sgSwing / 0.55);
-        sgParts.legL.rotation.x = swing;
-        sgParts.legR.rotation.x = -swing;
+        // v45 IK: feet plant on the ground through the stride (no
+        // sliding through the road), knee bends forward; right hand
+        // rises to the mouth for the whistle, left arm counter-swings
+        var stride = 0.34 * (0.3 + 0.7 * spdFrac) * (moving ? 1 : 0);
+        var lift = 0.16 * spdFrac * (moving ? 1 : 0);
+        var phL = walkPhase, phR = walkPhase + Math.PI;
+        solveIK(sgParts.legL, sgParts.shinL, 0.30, 0.30,
+          -0.13, 0.04 + Math.max(0, Math.sin(phL + Math.PI/2)) * lift,
+          Math.sin(phL) * stride, 0, 0, 1);
+        solveIK(sgParts.legR, sgParts.shinR, 0.30, 0.30,
+          0.13, 0.04 + Math.max(0, Math.sin(phR + Math.PI/2)) * lift,
+          Math.sin(phR) * stride, 0, 0, 1);
         if(armRaise > 0) armRaise = Math.max(0, armRaise - dt * 1.7);
-        sgParts.armL.rotation.x = -swing * 0.8;
-        sgParts.armR.rotation.x = swing * 0.8 - armRaise * 2.1;
+        solveIK(sgParts.armL, sgParts.foreL, 0.30, 0.32,
+          -0.46, 0.74, -Math.sin(phL) * stride * 0.7, -0.4, -0.3, -1);
+        var raiseK = Math.min(1, armRaise * 1.6);
+        solveIK(sgParts.armR, sgParts.foreR, 0.30, 0.32,
+          0.46 + (0.16 - 0.46) * raiseK,
+          0.74 + (1.44 - 0.74) * raiseK,
+          Math.sin(phL) * stride * 0.7 * (1 - raiseK) + 0.30 * raiseK,
+          0.7, -0.4, -0.6);
         sergeant.position.y = bob;
         // ----- bikes -----
         for(var i=bikes.length-1;i>=0;i--){
@@ -4000,6 +4665,29 @@
           } else if(crossBikeInJunction()){
             if((b.dir===1 && ((b.x > -42 && b.x < -29.5) || (b.x > 32 && b.x < 44.5))) || (b.dir===-1 && ((b.x < -2 && b.x > -14.5) || (b.x < 72 && b.x > 59.5)))) targetSpeed = b.speed * 0.3;
           }
+          // v45 traffic AI: follow distance — brake behind a slower
+          // bike in the same lane; sometimes pull out and overtake
+          var braking = Math.abs(targetSpeed) < Math.abs(b.curSpeed) - 0.4;
+          for(var fi=0; fi<bikes.length; fi++){
+            var ob = bikes[fi];
+            if(ob === b || ob.stopped || ob.axis !== b.axis || ob.dir !== b.dir) continue;
+            var gap = b.axis === 'ns' ? (ob.z - b.z) * b.dir : (ob.x - b.x) * b.dir;
+            var lat = b.axis === 'ns' ? Math.abs(ob.x - b.x) : Math.abs((ob.z + (ob.laneOff||0)) - (b.z + (b.laneOff||0)));
+            if(gap > 0.5 && gap < 5.2 && lat < 1.15){
+              var follow = Math.abs(ob.curSpeed) * (gap < 2.6 ? 0.55 : 0.92);
+              if(Math.abs(targetSpeed) > follow){
+                targetSpeed = Math.sign(targetSpeed) * follow;
+                braking = true;
+                if(b.axis === 'ew' && gap < 3.4 && b.overtakeT <= 0 && Math.random() < 0.012){
+                  b.laneTarget = (b.z < 0 ? 1.15 : -1.15); // pull toward road centre
+                  b.overtakeT = 2.6;
+                }
+              }
+            }
+          }
+          if(b.overtakeT > 0){ b.overtakeT -= dt; if(b.overtakeT <= 0) b.laneTarget = 0; }
+          b.laneOff += ((b.laneTarget||0) - (b.laneOff||0)) * (1 - Math.exp(-1.8*dt));
+          if(b.brakeMat) b.brakeMat.emissiveIntensity = braking ? 2.2 : 0.25;
           var spdK = 1 - Math.exp(-(Math.abs(targetSpeed) < Math.abs(b.curSpeed) ? 3.0 : 1.6) * dt);
           b.curSpeed += (targetSpeed - b.curSpeed) * spdK;
           var out = false;
@@ -4010,6 +4698,7 @@
           } else {
             b.x += b.curSpeed * dt;
             b.group.position.x = b.x;
+            b.group.position.z = b.z + (b.laneOff || 0); // v45 lane keeping + overtake offset
             out = (b.dir===1 && b.x > 114) || (b.dir===-1 && b.x < -114);
           }
           if(out){
@@ -4069,8 +4758,20 @@
         }
         var busObj = scene3.userData.bus;
         if(busObj){
-          busObj.position.x += dt * 7.5;
-          if(busObj.position.x > 135){ busObj.position.x = -135 - Math.random()*40; busHornArmed = true; }
+          // v45 traffic: bus eases to a stop at the shelter, waits, pulls away
+          if(busStopT > 0){ busStopT -= dt; }
+          else {
+            var busTarget = 7.5;
+            if(!busStoppedOnce && busObj.position.x > 8 && busObj.position.x < 18)
+              busTarget = Math.max(0, (18 - busObj.position.x) * 1.1);
+            busSpeed += (busTarget - busSpeed) * (1 - Math.exp(-1.6*dt));
+            if(!busStoppedOnce && busObj.position.x >= 17.6 && busSpeed < 1.2){
+              busStopT = 2.6; busStoppedOnce = true; busSpeed = 0;
+              showDhakaMoment('বাসটা স্টপেজে থামলো, যাত্রী উঠছে');
+            }
+            busObj.position.x += dt * busSpeed;
+          }
+          if(busObj.position.x > 135){ busObj.position.x = -135 - Math.random()*40; busHornArmed = true; busStoppedOnce = false; busSpeed = 7.5; }
           // bus horn + Dhaka moment as the bus rolls into the patrol area
           if(busHornArmed && busObj.position.x > -34){
             busHornArmed = false;
@@ -4087,7 +4788,7 @@
           for(var tli=0; tli<tlObj.lamps.length; tli++){
             // two lights share the cycle: lamps repeat [red, yellow, green]
             var lampOn = (tli % 3 === activeIdx);
-            tlObj.lamps[tli].material.emissiveIntensity = lampOn ? 1.9 : 0.1;
+            tlObj.lamps[tli].material.emissiveIntensity = (lampOn ? 1.9 : 0.1) * _emissiveFactor;
             if(tlObj.lamps[tli].userData.halo)
               tlObj.lamps[tli].userData.halo.material.opacity = lampOn ? 0.55 : 0.0;
           }
@@ -4155,7 +4856,9 @@
       camera.lookAt(camLook);
       camX = sx; camZ = sz;
       if(scene3.userData.sun){
-        scene3.userData.sun.position.set(sx + 18, 30, sz + 12);
+        // v45 dynamic sun: azimuth drifts slowly through the shift
+        var sunAz = Math.atan2(18, 12) + Math.sin(elapsed * 0.01) * 0.14;
+        scene3.userData.sun.position.set(sx + Math.sin(sunAz)*21.6, 30, sz + Math.cos(sunAz)*21.6);
         scene3.userData.sun.target.position.set(sx, 0, sz);
         scene3.userData.sun.target.updateMatrixWorld();
       }
@@ -4231,6 +4934,32 @@
         } else {
           nearWhistleBike = null; nwCurX = null; nwCurY = null;
           btnNearWhistle.classList.remove('show');
+        }
+      }
+      // v45: particles, shaft fade by camera yaw, motion-blur FOV kick
+      if(playing && !paused) updateParticles(dt);
+      windUniform.value += dt; // v45 foliage sway clock
+      if(playing && !paused) updateFracture(dt);
+      if(scene3.userData.mamaLight && sgPos)
+        scene3.userData.mamaLight.position.set(sgPos.x, 3.2, sgPos.z);
+      if(scene3.userData.flashLight && scene3.userData.flashLight.intensity > 0)
+        scene3.userData.flashLight.intensity = Math.max(0, scene3.userData.flashLight.intensity - dt*130);
+      if(scene3.userData.puddleMat && scene3.userData.puddleMat.normalMap){
+        var pn = scene3.userData.puddleMat.normalMap;
+        pn.offset.x = (pn.offset.x + dt*0.018) % 1;
+        pn.offset.y = (pn.offset.y + dt*0.011) % 1;
+      }
+      if(scene3.userData.shaftMat){
+        var shaftF = 0.5 + 0.5*Math.cos(camYaw - Math.atan2(18,12));
+        scene3.userData.shaftMat.opacity = 0.028 + 0.04*shaftF;
+      }
+      if(camera){
+        var baseFov = camera.aspect < 0.8 ? 74 : (camera.aspect < 1.2 ? 66 : 58);
+        var kick = REDUCED ? 0 : Math.min(1, Math.abs(sgSpeed)/17.5) * 5;
+        var wantFov = baseFov + kick;
+        if(Math.abs(camera.fov - wantFov) > 0.02){
+          camera.fov += (wantFov - camera.fov) * (1 - Math.exp(-5*dt));
+          camera.updateProjectionMatrix();
         }
       }
       if(renderer.shadowMap.autoUpdate === false){
