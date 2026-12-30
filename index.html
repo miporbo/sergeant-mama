@@ -826,7 +826,7 @@
       <div class="sun"></div>
       <span class="badge">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>
-        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৪৫
+        হুইসেল ওয়ালা • থ্রি-ডি প্যাট্রোল • সংস্করণ ৪৬
       </span>
       <div class="buildings" aria-hidden="true">
         <div class="bld" style="height:62px;background:#e2725b"></div>
@@ -2003,10 +2003,28 @@
   var camSmooth = null; // smoothed third-person camera position (behind Mama)
   var camLook = null;   // smoothed camera aim point (kills per-step jitter)
   var camBoundZ = 11.6; // smoothed camera z bound — widens over the mor
-  var pixScale = 1, emaFrame = 1/60, lastFrameAt = 0, pixCooldown = 0; // adaptive render scale
+  var pixScale = 1, emaFrame = 1/60, lastFrameAt = 0, pixCooldown = 0, lowFxOff = false; // adaptive render scale + v46 step-down
   var shadowTick = false; // v43: alternate-frame shadow updates on touch
   var lastNavM = -1;
-  var IS_COARSE = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  var IS_COARSE = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+    (('ontouchstart' in window) && Math.min(window.screen.width||9999, window.screen.height||9999) < 900);
+  // v46 phone tier: tiny hard-surface detail (door lines, mirrors, hubcaps,
+  // lamp visors, bike mirrors...) is tagged and hidden on touch phones.
+  // Gameplay, helmets, signboards and silhouettes are untouched; desktop
+  // keeps the full v45 look.
+  function detail(m){ if(m){ m.userData.phoneDetail = true; if(IS_COARSE){ m.visible = false; m.castShadow = false; } } return m; }
+  // v46: on phones only chunky parts cast shadows. A bike/Mama shadow is
+  // read from wheels, body, torso and helmet; limbs and trim casting too
+  // doubled the shadow-pass draw calls for no visible gain.
+  function trimShadows(root){
+    if(!IS_COARSE) return;
+    var bb = new THREE.Box3(), sz = new THREE.Vector3();
+    root.traverse(function(o){
+      if(!o.isMesh || !o.castShadow) return;
+      bb.setFromObject(o); bb.getSize(sz);
+      if(Math.max(sz.x, sz.y, sz.z) < 0.40) o.castShadow = false;
+    });
+  }
 
   // v43 perf: materials and box geometries are SHARED from caches.
   // Before, every box() and every spawned bike created brand-new
@@ -2072,6 +2090,45 @@
     if(im.computeBoundingSphere) im.computeBoundingSphere(); // cull as one set
     (parent||scene3).add(im);
     return im;
+  }
+  // ----- v46 DISTANCE CULLING -----
+  // The street is 230 units long but Mama only ever sees a slice of it.
+  // Every static mesh is registered once with its world position; a
+  // quarter-second check hides the ones far from Mama (fog already
+  // swallows them) and shows them again as he approaches, with
+  // hysteresis so nothing flickers at the edge. Moving things (Mama,
+  // bus, clouds, pots, bikes), instanced sets (already 1 draw call
+  // each), long ground/road pieces and phone-hidden detail are skipped.
+  // Colliders are data, not meshes, so collision is unchanged.
+  var _cullList = [], _cullT = 0;
+  function buildCullRegistry(){
+    _cullList = [];
+    if(!scene3) return;
+    scene3.updateMatrixWorld(true);
+    var wp = new THREE.Vector3(), bb = new THREE.Box3(), sz = new THREE.Vector3();
+    scene3.traverse(function(o){
+      if(!o.isMesh || o.isInstancedMesh) return;
+      if(o.userData.phoneDetail || !o.visible) return;
+      for(var a = o; a; a = a.parent){ if(a.userData && a.userData.noCull) return; }
+      if(o.material && o.material.transparent && o.material.opacity === 0) return; // hit boxes
+      bb.setFromObject(o); bb.getSize(sz);
+      if(IS_COARSE && o.castShadow && Math.max(sz.x, sz.y, sz.z) < 0.55) o.castShadow = false; // v46
+      if(Math.max(sz.x, sz.y, sz.z) > 34) return; // road, ground, sky, beams
+      o.getWorldPosition(wp);
+      _cullList.push({ o:o, x:wp.x, z:wp.z, r:Math.max(sz.x, sz.z) * 0.5 });
+    });
+    updateCull(true);
+  }
+  function updateCull(force){
+    if(!sgPos || !_cullList.length) return;
+    var R = IS_COARSE ? 60 : 82;
+    for(var i=0;i<_cullList.length;i++){
+      var c = _cullList[i];
+      var dx = c.x - sgPos.x, dz = c.z - sgPos.z;
+      var d = Math.sqrt(dx*dx + dz*dz) - c.r;
+      if(c.o.visible){ if(d > R + 7) c.o.visible = false; }
+      else if(d < R) c.o.visible = true;
+    }
   }
   // Procedural PBR maps, generated on canvas at build time — no
   // downloaded textures, no licence questions, 256px and shared.
@@ -2320,7 +2377,7 @@
   // Ambient dust motes in sunlight, golden catch burst, red wrong puff,
   // bike exhaust wisps, place-change confetti, speed streaks (motion
   // blur fake). One Points draw call, MAXP hard cap.
-  var MAXP = 420, pGeo = null, pPos = null, pCol = null, pVel = null,
+  var MAXP = IS_COARSE ? 220 : 420, pGeo = null, pPos = null, pCol = null, pVel = null, // v46 phone particle cap
       pLife = null, pMaxLife = null, pGrav = null, pCursor = 0, pPoints = null,
       pExhaustT = 0, pStreakT = 0;
   function initParticles(){
@@ -2417,6 +2474,7 @@
   // gradient planes aligned with the sun direction through the metro
   // pillars and trees, very low opacity, fade by camera yaw.
   function addLightShafts(){
+    if(IS_COARSE){ scene3.userData.shafts = []; scene3.userData.shaftMat = null; return; } // v46: additive overdraw off on phones
     var shafts = [];
     var sunDir = new THREE.Vector3(18,30,12).normalize();
     var q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0), sunDir);
@@ -2429,7 +2487,7 @@
     var shaftIM = instanced(new THREE.PlaneGeometry(3.4, 17), shaftMat,
       spots.map(function(sp){ return { x:sp[0], y:5.2, z:sp[1],
         rx:0.64, ry:0.98, order:'YXZ' }; }), scene3, false, false);
-    if(shaftIM){ shaftIM.renderOrder = 5; shafts.push(shaftIM); }
+    if(shaftIM){ shaftIM.renderOrder = 5; shafts.push(shaftIM); (scene3.userData.lowFx = scene3.userData.lowFx || []).push(shaftIM); }
     scene3.userData.shafts = shafts;
     scene3.userData.shaftMat = shaftMat;
   }
@@ -2527,7 +2585,7 @@
         return { x:pd[0], y:Math.abs(pd[1]) > 6 ? 0.145 : 0.092, z:pd[1],
           sx:pd[2], sy:pd[3], rx:-Math.PI/2 };
       }), scene3, false, true);
-    if(puddleIM) puddleIM.renderOrder = 2;
+    if(puddleIM){ puddleIM.renderOrder = 2; (scene3.userData.lowFx = scene3.userData.lowFx || []).push(puddleIM); }
   }
 
 
@@ -2551,6 +2609,7 @@
       var plant = new THREE.Mesh(displaceGeo(new THREE.IcosahedronGeometry(0.30, 1), 0.25, idx+21),
         mat(0x3e7d3a, 1)); plant.position.y = 0.82; pot.add(plant);
       pot.traverse(function(o){ if(o.isMesh) o.castShadow = true; });
+      pot.userData.noCull = true; // break/respawn toggles visibility itself
       pot.position.set(pp[0], 0.12, pp[1]);
       scene3.add(pot);
       addCircleCollider(pp[0], pp[1], 0.42);
@@ -2560,7 +2619,7 @@
     var chunkGeo = new THREE.TetrahedronGeometry(0.13);
     for(var ci=0; ci<48; ci++){
       var ch = new THREE.Mesh(chunkGeo, mat(ci % 3 === 0 ? 0x3e7d3a : 0xb5533c, 0.9));
-      ch.visible = false; scene3.add(ch);
+      ch.visible = false; ch.userData.noCull = true; scene3.add(ch);
       chunkPool.push({ mesh:ch, vx:0, vy:0, vz:0, rx:0, rz:0, life:0 });
     }
   }
@@ -2755,6 +2814,7 @@
     contactDisc(g, 0, 1.45, 1.45); // v45 AO grounding under Mama
     g.traverse(function(o){ if(o.isMesh) o.castShadow = true; });
     rangeRing.castShadow = false; ring.castShadow = false;
+    trimShadows(g); // v46 phone shadow trim
     g.children.forEach(function(o){ if(o.material === aoMaterial()) o.castShadow = false; });
     return { group:g, legL:legL, legR:legR, shinL:legLi.mid, shinR:legRi.mid,
       armL:armL, armR:armR, foreL:armLi.mid, foreR:armRi.mid, rangeRing:rangeRing };
@@ -2774,9 +2834,9 @@
     [rearWheelX, 0.80].forEach(function(wx){
       var w = new THREE.Mesh(wheelGeo, dark);
       w.rotation.x = Math.PI/2; w.position.set(wx, 0.34, 0); w.castShadow = true; g.add(w);
-      var rim = new THREE.Mesh(rimGeo, mat(0x8a9199, 0.35, 0.7));
+      var rim = detail(new THREE.Mesh(rimGeo, mat(0x8a9199, 0.35, 0.7)));
       rim.rotation.x = Math.PI/2; rim.position.set(wx, 0.34, 0); g.add(rim);
-      var hub = new THREE.Mesh(hubGeo, chrome);
+      var hub = detail(new THREE.Mesh(hubGeo, chrome));
       hub.rotation.x = Math.PI/2; hub.position.set(wx, 0.34, 0); g.add(hub);
       // fender arc over each wheel
       var fender = box(0.55, 0.06, 0.24, color, wx, 0.66, 0, g, 0.4);
@@ -2791,9 +2851,9 @@
     var tank = new THREE.Mesh(new THREE.SphereGeometry(0.30, 14, 10), bodyM);
     tank.scale.set(1.15, 0.62, 0.72); tank.position.set(0.18, 0.72, 0); tank.castShadow = true; g.add(tank);
     var tankCap = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 10), chrome);
-    tankCap.position.set(0.22, 0.90, 0); g.add(tankCap);             // v45 tank cap
+    detail(tankCap); tankCap.position.set(0.22, 0.90, 0); g.add(tankCap); // v45 tank cap
     box(0.44, 0.20, 0.30, color, -0.28, 0.52, 0, g, 0.4);            // side panel
-    box(0.70, 0.10, 0.05, 0x2b2f33, -0.42, 0.34, -0.14, g, 0.5);     // chain cover
+    detail(box(0.70, 0.10, 0.05, 0x2b2f33, -0.42, 0.34, -0.14, g, 0.5)); // chain cover
     box(0.52, 0.10, 0.30, 0x171717, -0.38, 0.76, 0, g, 0.6);        // seat
     if(riders >= 2) box(0.60, 0.10, 0.30, 0x171717, -0.92, 0.76, 0, g, 0.6); // longer seat for passengers
     if(riders >= 3) box(0.60, 0.10, 0.30, 0x171717, -1.56, 0.76, 0, g, 0.6);
@@ -2810,24 +2870,24 @@
       fork.rotation.z = -0.32;
     });
     box(0.07, 0.07, 0.56, 0x171717, 0.90, 0.92, 0, g, 0.5);        // handlebar
-    [-0.26, 0.26].forEach(function(gz){ box(0.09, 0.09, 0.14, 0x2b2f33, 0.90, 0.92, gz, g, 0.7); }); // grips
-    var lampShell = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.10, 12), chrome);
+    [-0.26, 0.26].forEach(function(gz){ detail(box(0.09, 0.09, 0.14, 0x2b2f33, 0.90, 0.92, gz, g, 0.7)); }); // grips
+    var lampShell = detail(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.10, 12), chrome));
     lampShell.rotation.z = Math.PI/2; lampShell.position.set(0.90, 0.80, 0); g.add(lampShell); // headlamp housing
     [-0.30, 0.30].forEach(function(mz){
-      var stalk = box(0.03, 0.16, 0.03, 0x171717, 0.90, 1.02, mz, g, 0.5);
+      var stalk = detail(box(0.03, 0.16, 0.03, 0x171717, 0.90, 1.02, mz, g, 0.5));
       stalk.rotation.x = mz > 0 ? -0.3 : 0.3;
-      var mir = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), chrome);
+      var mir = detail(new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), chrome));
       mir.scale.set(0.5, 1, 1.3); mir.position.set(0.90, 1.12, mz * 1.15); g.add(mir);
     });
     var lamp = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10),
       new THREE.MeshStandardMaterial({ color:0xfff3b0, emissive:0xffdf6b, emissiveIntensity:0.55, roughness:0.3 }));
     lamp.position.set(0.94, 0.80, 0); g.add(lamp);
-    var lampGlow = glowSprite(0xffdf6b, 0.55, 0.35); // v44 headlight bloom
+    var lampGlow = detail(glowSprite(0xffdf6b, 0.55, 0.35)); // v44 headlight bloom
     lampGlow.position.set(0.98, 0.80, 0); g.add(lampGlow);
     var brakeMat = new THREE.MeshStandardMaterial({ color:0xd92d20, emissive:0xff2d1e, emissiveIntensity:0.25, roughness:0.4 });
     var tailLamp = box(0.06, 0.09, 0.16, 0xd92d20, riders>=3 ? -1.88 : (riders>=2 ? -1.20 : -0.80), 0.72, 0, g, 0.4);       // tail light
     tailLamp.material = brakeMat;
-    box(0.03, 0.18, 0.30, 0xffffff, riders>=3 ? -1.92 : (riders>=2 ? -1.24 : -0.84), 0.48, 0, g, 0.5);       // number plate
+    detail(box(0.03, 0.18, 0.30, 0xffffff, riders>=3 ? -1.92 : (riders>=2 ? -1.24 : -0.84), 0.48, 0, g, 0.5)); // number plate
     // rider (shirt colour varies bike to bike) — leaning forward, arms to bars, legs bent
     var shirt = SHIRTS[Math.floor(Math.random()*SHIRTS.length)];
     var torso = box(0.36, 0.54, 0.32, shirt, -0.16, 1.08, 0, g, 0.8);
@@ -2933,7 +2993,8 @@
     // helmet vs black hair — is now the only clue, for every bike alike.
     marker.visible = false;
     g.add(marker);
-    g.traverse(function(o){ if(o.isMesh && o !== hit && o.material !== aoMaterial()) o.castShadow = true; });
+    g.traverse(function(o){ if(o.isMesh && o !== hit && o.material !== aoMaterial() && !o.userData.phoneDetail) o.castShadow = true; });
+    trimShadows(g); // v46 phone shadow trim
     return { group:g, hit:hit, marker:marker, brakeMat:brakeMat };
   }
 
@@ -2947,7 +3008,7 @@
       return false;
     }
     // phone-smooth: cap pixel ratio + smaller shadow map on touch devices
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_COARSE ? 1.3 : 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_COARSE ? 1.15 : 1.75)); // v46 phone cap
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap; // v45 soft shadows
     // v43: on touch devices re-render the shadow map every 2nd frame —
@@ -2975,12 +3036,13 @@
     var sun = new THREE.DirectionalLight(0xfff2d8, 1.6);
     sun.position.set(18, 30, 12);
     sun.castShadow = true;
-    var shadowSize = IS_COARSE ? 1024 : 2048;
+    var shadowSize = IS_COARSE ? 768 : 2048; // v46 smaller phone shadow map
     sun.shadow.mapSize.set(shadowSize, shadowSize);
     // v45: tighter shadow camera = sharper texels where play happens;
     // normalBias kills acne on the PBR ground without peter-panning
-    sun.shadow.camera.left = -26; sun.shadow.camera.right = 26;
-    sun.shadow.camera.top = 26; sun.shadow.camera.bottom = -26;
+    var shadowHalf = IS_COARSE ? 22 : 26; // v46 tighter phone shadow camera
+    sun.shadow.camera.left = -shadowHalf; sun.shadow.camera.right = shadowHalf;
+    sun.shadow.camera.top = shadowHalf; sun.shadow.camera.bottom = -shadowHalf;
     sun.shadow.camera.near = 4; sun.shadow.camera.far = 80;
     sun.shadow.bias = -0.0003;
     sun.shadow.normalBias = 0.025;
@@ -3073,7 +3135,7 @@
       var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.6, 8), mat(0x222222, 0.5, 0.5));
       pole.position.y = 1.8; pole.castShadow = true; grp.add(pole);
       box(0.42, 1.05, 0.30, 0x171717, 0, 3.55, 0, grp, 0.5);
-      box(0.50, 1.13, 0.06, 0x22262a, 0, 3.55, -0.16, grp, 0.5);   // v45 back plate
+      detail(box(0.50, 1.13, 0.06, 0x22262a, 0, 3.55, -0.16, grp, 0.5)); // v45 back plate
       var tlBase = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 0.22, 10), mat(0x2b2f33, 0.5, 0.4));
       tlBase.position.y = 0.11; grp.add(tlBase);                   // base plinth
       var lamps = [];
@@ -3081,9 +3143,9 @@
         var tl = new THREE.Mesh(new THREE.SphereGeometry(0.10, 10, 8),
           new THREE.MeshStandardMaterial({ color:lampDef[0], emissive:lampDef[0], emissiveIntensity:0.12 }));
         tl.position.set(0, lampDef[1], 0.17); grp.add(tl);
-        var visor = box(0.30, 0.05, 0.26, 0x171717, 0, lampDef[1] + 0.13, 0.24, grp, 0.5); // v45 lamp visor
+        var visor = detail(box(0.30, 0.05, 0.26, 0x171717, 0, lampDef[1] + 0.13, 0.24, grp, 0.5)); // v45 lamp visor
         visor.rotation.x = 0.35;
-        var halo = glowSprite(lampDef[0], 0.85, 0.0); // v44 emissive bloom halo
+        var halo = detail(glowSprite(lampDef[0], 0.85, 0.0)); // v44 emissive bloom halo
         halo.position.set(0, lampDef[1], 0.24); grp.add(halo);
         tl.userData.halo = halo;
         lamps.push(tl);
@@ -3125,23 +3187,23 @@
       box(1.44, 0.40, 1.24, 0x9fd8ef, -0.18, 1.04, 0, car, 0.12);      // glass band
       box(0.22, 0.22, 1.40, 0x2b2f33, 1.52, 0.38, 0, car, 0.5);        // front bumper
       box(0.22, 0.22, 1.40, 0x2b2f33, -1.52, 0.38, 0, car, 0.5);       // rear bumper
-      box(0.06, 0.20, 0.80, 0x171717, 1.50, 0.60, 0, car, 0.4);        // grille
-      box(0.05, 0.18, 0.52, 0xffffff, -1.64, 0.42, 0, car, 0.5);       // number plate
+      detail(box(0.06, 0.20, 0.80, 0x171717, 1.50, 0.60, 0, car, 0.4));        // grille
+      detail(box(0.05, 0.18, 0.52, 0xffffff, -1.64, 0.42, 0, car, 0.5));       // number plate
       [-0.69, 0.69].forEach(function(sz){
-        box(0.92, 0.03, 0.02, 0x1c1f22, -0.17, 0.74, sz, car, 0.6);    // door shut line
-        var mir2 = box(0.06, 0.16, 0.22, color, 0.62, 0.98, sz * 1.08, car, 0.35); // mirror
+        detail(box(0.92, 0.03, 0.02, 0x1c1f22, -0.17, 0.74, sz, car, 0.6));    // door shut line
+        var mir2 = detail(box(0.06, 0.16, 0.22, color, 0.62, 0.98, sz * 1.08, car, 0.35)); // mirror
       });
       [[-1.0,-0.68],[1.0,-0.68],[-1.0,0.68],[1.0,0.68]].forEach(function(wp){
         var w = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.14, 14), mat(0x171717, 0.6));
         w.rotation.x = Math.PI/2; w.position.set(wp[0], 0.30, wp[1]); car.add(w);
-        var hub2 = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.16, 10), mat(0xb8bec6, 0.3, 0.8));
+        var hub2 = detail(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.16, 10), mat(0xb8bec6, 0.3, 0.8)));
         hub2.rotation.x = Math.PI/2; hub2.position.set(wp[0], 0.30, wp[1]); car.add(hub2);
       });
       box(0.08, 0.16, 0.42, 0xfff3b0, 1.50, 0.62, -0.42, car, 0.25);
       box(0.08, 0.16, 0.42, 0xfff3b0, 1.50, 0.62, 0.42, car, 0.25);
       box(0.08, 0.14, 0.42, 0xd92d20, -1.50, 0.62, -0.42, car, 0.3);
       box(0.08, 0.14, 0.42, 0xd92d20, -1.50, 0.62, 0.42, car, 0.3);
-      car.traverse(function(o){ if(o.isMesh) o.castShadow = true; });
+      car.traverse(function(o){ if(o.isMesh && !o.userData.phoneDetail) o.castShadow = true; });
       car.position.set(x, 0, z); car.rotation.y = rotY || 0;
       scene3.add(car);
       addBoxCollider(x, z, 1.58, 0.80, rotY || 0); // parked car is solid
@@ -3282,15 +3344,13 @@
       var face = new THREE.MeshStandardMaterial({ map:tex, roughness:0.7,
         emissive:0xffffff, emissiveMap:tex, emissiveIntensity:0.16 }); // v44 lit board
       registerEmissive(face); // v45 per-place emissive grade
-      var sideM = mat(0x222222, 0.8);
-      var mesh = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.45, 0.14),
-        faceSouth ? [sideM, sideM, sideM, sideM, face, sideM] : [sideM, sideM, sideM, sideM, sideM, face]);
-      // v45 hard-surface frame: one dark backing plate, board covers
-      // the middle so only the border shows (1 draw call, not 4)
+      // v46: textured plane (1 draw call) instead of a 6-material box
+      // (6 draw calls). Same size, same facing, same Bangla text; the
+      // dark frame plate behind it is the board's back and border.
+      var mesh = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.45), face);
       var fb = new THREE.Mesh(new THREE.BoxGeometry(5.42, 1.67, 0.10), mat(0x2b2f33, 0.45, 0.5));
       fb.position.set(x, 3.05, z + (faceSouth ? -0.045 : 0.045)); scene3.add(fb);
-      mesh.position.set(x, 3.05, z);
-      if(!faceSouth) mesh.rotation.y = Math.PI;
+      mesh.position.set(x, 3.05, z + 0.075);
       mesh.castShadow = false;
       scene3.add(mesh);
       shopBoards.push({ mesh:mesh, name:name, sub:sub, bg:bg, fg:fg, faceSouth:faceSouth });
@@ -3331,8 +3391,9 @@
     box(1.1, 5.2, 1.1, 0x8d6e63, -5.2, 2.6, 0, gate, 0.9);
     box(1.1, 5.2, 1.1, 0x8d6e63, 5.2, 2.6, 0, gate, 0.9);
     var gateFace = new THREE.MeshStandardMaterial({ map:shopTexture('জাতীয় স্টেডিয়াম', 'গুলিস্তান গেট', '#7a1f12', '#ffd93b'), roughness:0.7 });
-    var gateBeam = new THREE.Mesh(new THREE.BoxGeometry(11.6, 1.5, 0.16), [gateSideM, gateSideM, gateSideM, gateSideM, gateSideM, gateFace]);
-    gateBeam.position.set(0, 4.6, 0); gate.add(gateBeam);
+    box(11.6, 1.5, 0.16, 0x222222, 0, 4.6, 0, gate, 0.8); // v46 beam back
+    var gateBeam = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 1.5), gateFace);
+    gateBeam.rotation.y = Math.PI; gateBeam.position.set(0, 4.6, -0.09); gate.add(gateBeam);
     shopBoards.push({ mesh:gateBeam, name:'জাতীয় স্টেডিয়াম', sub:'গুলিস্তান গেট', bg:'#7a1f12', fg:'#ffd93b', faceSouth:false });
     gate.position.set(98, 0, 12.2); scene3.add(gate);
     addCircleCollider(92.8, 12.2, 0.78, null, true); addCircleCollider(103.2, 12.2, 0.78, null, true);
@@ -3341,8 +3402,9 @@
     box(1.0, 4.6, 1.0, 0x457b9d, -5.6, 2.3, 0, gate2, 0.9);
     box(1.0, 4.6, 1.0, 0x457b9d, 5.6, 2.3, 0, gate2, 0.9);
     var gate2Face = new THREE.MeshStandardMaterial({ map:shopTexture('ঢাকা বিশ্ববিদ্যালয়', 'শাহবাগ গেট', '#175cd3', '#ffffff'), roughness:0.7 });
-    var gate2Beam = new THREE.Mesh(new THREE.BoxGeometry(12.4, 1.4, 0.16), [gateSideM, gateSideM, gateSideM, gateSideM, gateSideM, gate2Face]);
-    gate2Beam.position.set(0, 4.1, 0); gate2.add(gate2Beam);
+    box(12.4, 1.4, 0.16, 0x222222, 0, 4.1, 0, gate2, 0.8); // v46 beam back
+    var gate2Beam = new THREE.Mesh(new THREE.PlaneGeometry(12.4, 1.4), gate2Face);
+    gate2Beam.rotation.y = Math.PI; gate2Beam.position.set(0, 4.1, -0.09); gate2.add(gate2Beam);
     shopBoards.push({ mesh:gate2Beam, name:'ঢাকা বিশ্ববিদ্যালয়', sub:'শাহবাগ গেট', bg:'#175cd3', fg:'#ffffff', faceSouth:false });
     gate2.position.set(MOR2_X, 0, 14.5); scene3.add(gate2);
     addCircleCollider(MOR2_X - 5.6, 14.5, 0.72, null, true); addCircleCollider(MOR2_X + 5.6, 14.5, 0.72, null, true);
@@ -3364,11 +3426,9 @@
     function posterPanel(title, sub, bg, fg, x, z, faceSouth){
       var ptex = posterTexture(title, sub, bg, fg);
       var pface = new THREE.MeshStandardMaterial({ map:ptex, roughness:0.85 });
-      var pside = mat(0x333333, 0.9);
-      var pm = new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.4, 0.08),
-        faceSouth ? [pside, pside, pside, pside, pface, pside] : [pside, pside, pside, pside, pside, pface]);
-      pm.position.set(x, 1.55, z);
-      if(!faceSouth) pm.rotation.y = Math.PI;
+      box(1.9, 2.4, 0.08, 0x333333, x, 1.55, z, scene3, 0.9); // v46 poster back
+      var pm = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.4), pface);
+      pm.position.set(x, 1.55, z + 0.05);
       pm.castShadow = false;
       scene3.add(pm);
     }
@@ -3426,9 +3486,8 @@
         try{
           shopBoards.forEach(function(sb){
             var nt = shopTexture(sb.name, sb.sub, sb.bg, sb.fg);
-            var mats = sb.mesh.material;
-            var faceMat = sb.faceSouth ? mats[4] : mats[5];
-            if(faceMat){ faceMat.map = nt; faceMat.needsUpdate = true; }
+            var faceMat = sb.mesh.material;
+            if(faceMat){ faceMat.map = nt; if(faceMat.emissiveMap) faceMat.emissiveMap = nt; faceMat.needsUpdate = true; }
           });
         }catch(e){}
       });
@@ -3530,7 +3589,10 @@
         cloud.add(puff);
       }
       cloud.position.set(-70 + ci*20 + Math.random()*6, 15 + Math.random()*5, -20 - Math.random()*14);
+      cloud.userData.noCull = true; // drifts, so static culling must skip it
+      if(IS_COARSE) cloud.visible = false; // v46: sky texture already has clouds
       scene3.add(cloud);
+      (scene3.userData.lowFx = scene3.userData.lowFx || []).push(cloud);
       clouds.push(cloud);
     }
     scene3.userData.clouds = clouds;
@@ -3564,18 +3626,19 @@
     });
     contactDisc(bus, 0, 7.6, 2.6); // v45 AO under bus
     // v45 hard-surface bus: panel lines, vents, mirrors, plate, hubs
-    for(var bpx=-2.4; bpx<=2.4; bpx+=1.2) box(0.05, 1.7, 0.03, 0x1f7a6d, bpx, 1.5, 0.87, bus, 0.5);
-    for(var bvx=0; bvx<4; bvx++) box(0.5, 0.05, 0.03, 0x14524a, -2.7, 0.75 + bvx*0.14, 0.87, bus, 0.6);
-    box(0.3, 0.5, 0.08, 0x171717, 3.3, 1.95, 0.95, bus, 0.4);       // mirror R
-    box(0.3, 0.5, 0.08, 0x171717, 3.3, 1.95, -0.95, bus, 0.4);      // mirror L
-    box(0.06, 0.24, 0.7, 0xffffff, 3.24, 0.75, 0, bus, 0.5);        // plate
-    box(1.8, 0.34, 0.06, 0x0b5c42, 2.2, 2.62, 0.88, bus, 0.5);      // destination board
+    for(var bpx=-2.4; bpx<=2.4; bpx+=1.2) detail(box(0.05, 1.7, 0.03, 0x1f7a6d, bpx, 1.5, 0.87, bus, 0.5));
+    for(var bvx=0; bvx<4; bvx++) detail(box(0.5, 0.05, 0.03, 0x14524a, -2.7, 0.75 + bvx*0.14, 0.87, bus, 0.6));
+    detail(box(0.3, 0.5, 0.08, 0x171717, 3.3, 1.95, 0.95, bus, 0.4));       // mirror R
+    detail(box(0.3, 0.5, 0.08, 0x171717, 3.3, 1.95, -0.95, bus, 0.4));      // mirror L
+    detail(box(0.06, 0.24, 0.7, 0xffffff, 3.24, 0.75, 0, bus, 0.5));        // plate
+    detail(box(1.8, 0.34, 0.06, 0x0b5c42, 2.2, 2.62, 0.88, bus, 0.5));      // destination board
     [[-2.3,-0.87],[2.3,-0.87],[-2.3,0.87],[2.3,0.87]].forEach(function(wp){
-      var bh2 = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.18, 10), mat(0xb8bec6, 0.3, 0.8));
+      var bh2 = detail(new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.18, 10), mat(0xb8bec6, 0.3, 0.8)));
       bh2.rotation.x = Math.PI/2; bh2.position.set(wp[0], 0.48, wp[1]); bus.add(bh2);
     });
     bus.position.set(-125, 0, -4.6);
-    bus.traverse(function(o){ if(o.isMesh && o.material !== aoMaterial()) o.castShadow = true; });
+    bus.userData.noCull = true; // moving vehicle
+    bus.traverse(function(o){ if(o.isMesh && o.material !== aoMaterial() && !o.userData.phoneDetail) o.castShadow = true; });
     scene3.add(bus);
     scene3.userData.bus = bus;
     // ----- check-post signboard (place name drawn on canvas) -----
@@ -3585,10 +3648,10 @@
     signTexture = new THREE.CanvasTexture(signCanvas);
     if(THREE.SRGBColorSpace) signTexture.colorSpace = THREE.SRGBColorSpace;
     var sign = new THREE.Group();
-    var board = new THREE.Mesh(new THREE.BoxGeometry(5.4, 1.35, 0.12),
-      [mat(0x0b5c42,0.6), mat(0x0b5c42,0.6), mat(0x0b5c42,0.6), mat(0x0b5c42,0.6),
-       new THREE.MeshStandardMaterial({ map:signTexture, roughness:0.6 }), mat(0x0b5c42,0.6)]);
-    board.position.y = 3.1; board.castShadow = true; sign.add(board);
+    box(5.4, 1.35, 0.12, 0x0b5c42, 0, 3.1, 0, sign, 0.6).castShadow = true; // v46 board back
+    var board = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.35),
+      new THREE.MeshStandardMaterial({ map:signTexture, roughness:0.6 }));
+    board.position.set(0, 3.1, 0.07); sign.add(board);
     [-2.2, 2.2].forEach(function(px){
       var p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.1, 6), mat(0x3a3f44, 0.5, 0.6));
       p.position.set(px, 1.55, 0); p.castShadow = true; sign.add(p);
@@ -3604,6 +3667,7 @@
     // ----- sergeant -----
     var built = buildSergeant();
     sergeant = built.group; sgParts = built;
+    sergeant.userData.noCull = true;
     sergeant.position.set(0, 0, 4.6);
     scene3.add(sergeant);
 
@@ -3744,6 +3808,7 @@
     flashLight.position.set(0, 2.4, 0); scene3.add(flashLight);
     scene3.userData.flashLight = flashLight;
     addBreakablePots(); // v45 fracture props
+    buildCullRegistry(); // v46: hide far static detail, see below
 
     groundReady = true;
     resizeGL();
@@ -3782,7 +3847,7 @@
   }
   function applyPixScale(){
     if(!renderer) return;
-    var cap = IS_COARSE ? 1.3 : 1.75;
+    var cap = IS_COARSE ? 1.15 : 1.75; // v46
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap) * pixScale);
     resizeGL();
   }
@@ -4466,7 +4531,17 @@
       lastFrameAt = now;
       pixCooldown -= dt;
       if(pixCooldown <= 0 && renderer){
-        if(emaFrame > 0.027 && pixScale > 0.7){ pixScale = Math.max(0.7, pixScale - 0.15); applyPixScale(); pixCooldown = 1.2; }
+        var pixFloor = IS_COARSE ? 0.6 : 0.7;
+        if(emaFrame > 0.027 && pixScale > pixFloor){ pixScale = Math.max(pixFloor, pixScale - 0.15); applyPixScale(); pixCooldown = 1.2; }
+        else if(emaFrame > 0.034 && !lowFxOff){
+          // v46 emergency step-down: resolution alone was not enough, so
+          // freeze the shadow map and drop the cheapest-looking effects.
+          // One-way per session (no flicker), gameplay untouched.
+          lowFxOff = true;
+          renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false;
+          if(scene3 && scene3.userData.lowFx) scene3.userData.lowFx.forEach(function(o){ o.visible = false; });
+          pixCooldown = 2;
+        }
         else if(emaFrame < 0.0135 && pixScale < 1){ pixScale = Math.min(1, pixScale + 0.1); applyPixScale(); pixCooldown = 1.2; }
       }
       if(!groundReady || !renderer) return;
@@ -4937,6 +5012,7 @@
         }
       }
       // v45: particles, shaft fade by camera yaw, motion-blur FOV kick
+      _cullT -= dt; if(_cullT <= 0){ _cullT = 0.25; updateCull(); } // v46
       if(playing && !paused) updateParticles(dt);
       windUniform.value += dt; // v45 foliage sway clock
       if(playing && !paused) updateFracture(dt);
@@ -5440,6 +5516,8 @@
       if(scene3) scene3.traverse(function(o){ if(o.isInstancedMesh){ instMeshes++; instCount += o.count; } });
       return { meshes: meshes, instancedMeshes: instMeshes, instances: instCount,
         uniqueGeometries: Object.keys(geos).length, uniqueMaterials: Object.keys(mats).length,
+        coarse: IS_COARSE, cullRegistered: _cullList.length,
+        cullHidden: _cullList.filter(function(c){ return !c.o.visible; }).length,
         drawCalls: renderer && renderer.info ? renderer.info.render.calls : null,
         triangles: renderer && renderer.info ? renderer.info.render.triangles : null };
     }
